@@ -7,15 +7,12 @@
 These services are IO-bound request/response systems: a request spends almost all its time waiting on
 Postgres or an HTTP call to another service, not on CPU.
 
-The JVM build of paylane asked "virtual threads or reactive?" and answered it by maintaining a
-byte-for-byte behavioural twin of `payment-api` on WebFlux + R2DBC, then benchmarking both. That was
-the right experiment for that runtime, where the two models are genuinely different programming
-models with different libraries.
+The usual concurrency question for a service like this — how do we avoid tying up a worker per
+in-flight request? — has no interesting answer here, because the answer is structural. There is one
+concurrency model: `await` on IO yields the event loop, and a few hundred in-flight requests are a
+few hundred pending callbacks. There is no thread-per-request cost to escape.
 
-On Node the question does not transfer, because the answer is structural: there is one concurrency
-model. `await` on IO yields the event loop, and a few hundred in-flight requests are a few hundred
-pending callbacks. There is no thread-per-request cost to escape and no `Mono`/`Flux` colouring to
-adopt. Restating the JVM benchmark here would be theatre.
+So the concurrency model is not the variable worth measuring. Something else is.
 
 ## Decision
 
@@ -36,9 +33,9 @@ Both adapters run _identical_ domain code behind Nest's abstraction, against the
 `bench/run.sh` starts two containers from the same image differing only in that variable, and runs
 the same k6 workload against both. Results in [`bench/results.md`](../../bench/results.md).
 
-That is a strictly better version of the original experiment: the JVM twin had to be kept
-behaviourally identical by discipline, and could drift. Here there is one codebase, so any measured
-difference is attributable to the HTTP layer and nothing else.
+The value of doing it this way is that there is nothing to keep in sync. Comparing two separate
+implementations means trusting that they stayed behaviourally identical; here there is one codebase,
+so any measured difference is attributable to the HTTP layer and nothing else.
 
 ### What the measurement said
 
@@ -90,8 +87,8 @@ service's memory stays flat while only a few thousand rows have been produced �
 governs production.
 
 The notable part is what this cost: `pipeline()` and a `Transform`, inside a service whose other
-handlers are ordinary async methods. On the JVM the equivalent exhibit required a second application
-on a different stack.
+handlers are ordinary async methods. Streaming with real backpressure did not require a different
+programming model, a second application, or colouring any of the surrounding code.
 
 ## Consequences
 

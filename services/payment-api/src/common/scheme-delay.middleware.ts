@@ -15,8 +15,8 @@ interface HeaderCarrier {
  * waiting on someone else?
  *
  * On this runtime the awaited timer occupies no thread at all, so a few hundred concurrent parked
- * requests cost a few hundred pending timers. That is the same property virtual threads gave the
- * JVM version, arrived at from the other direction — see ADR 003.
+ * requests cost a few hundred pending timers rather than a few hundred blocked workers.
+ * See ADR 003.
  */
 @Injectable()
 export class SchemeDelayMiddleware implements NestMiddleware {

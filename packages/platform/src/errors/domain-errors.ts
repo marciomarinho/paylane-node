@@ -1,7 +1,6 @@
 /**
  * Domain errors carry their own HTTP status so services throw meaning, not transport. The
- * exception filter turns them into RFC 7807 problem+json — the same contract the Spring version
- * produced with `ProblemDetail`.
+ * exception filter turns them into RFC 7807 problem+json, so every error on the API has one shape.
  */
 export abstract class DomainError extends Error {
   abstract readonly status: number;

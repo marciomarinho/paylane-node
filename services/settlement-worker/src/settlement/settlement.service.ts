@@ -70,9 +70,8 @@ export class SettlementService {
    * Batch every merchant's pending captures into a settlement.
    *
    * Each merchant settles in its own transaction, so one merchant's reconciliation failure parks
-   * only that batch. (In the Spring version this needed a self-injected proxy to make the
-   * per-merchant `@Transactional` apply from here; the decorator wraps the prototype method, so a
-   * plain `this.settleMerchant(...)` call is transactional and that workaround disappears.)
+   * only that batch. The `@Transactional` decorator wraps the prototype method, so the plain
+   * `this.settleMerchant(...)` self-call below really does open its own transaction.
    */
   async runSettlement(): Promise<SettlementBatchView[]> {
     const merchantIds = await this.settlements.merchantsWithUnbatchedItems();

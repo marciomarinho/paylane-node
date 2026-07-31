@@ -5,7 +5,7 @@ import { Logger } from '@nestjs/common';
 import { Client } from 'pg';
 
 /**
- * A small forward-only SQL migrator — the Flyway of this repo.
+ * A small forward-only SQL migrator.
  *
  * Files are named `V<n>__<description>.sql` and applied in numeric order inside one transaction
  * each, recorded in `schema_migration` with a checksum. Editing an already-applied migration is a

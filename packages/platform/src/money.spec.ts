@@ -34,7 +34,7 @@ describe('feeFor', () => {
     expect(feeFor(12_000)).toBe(378); // 348 + 30
   });
 
-  it('rounds half up on the .5 boundary, matching the JVM implementation', () => {
+  it('rounds half up on the .5 boundary', () => {
     // 1000 * 0.029 = 29 exactly; 1050 * 0.029 = 30.45 -> 30; 1500 * 0.029 = 43.5 -> 44.
     expect(feeFor(1_000)).toBe(59);
     expect(feeFor(1_050)).toBe(60);

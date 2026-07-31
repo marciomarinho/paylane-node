@@ -52,7 +52,7 @@ USER app
 WORKDIR /app/services/settlement-worker
 EXPOSE 8083
 
-# `-r ./dist/tracing.js` loads OpenTelemetry before the application, so its instrumentation can patch
-# modules as they are required — the Node counterpart of a JVM `-javaagent`. Inert unless
-# OTEL_EXPORTER_OTLP_ENDPOINT is set, so tests and plain `node dist/main.js` are unaffected.
+# `-r ./dist/tracing.js` loads OpenTelemetry before the application, so its instrumentation can
+# patch modules as they are required. Inert unless OTEL_EXPORTER_OTLP_ENDPOINT is set, so tests and
+# plain `node dist/main.js` are unaffected.
 CMD ["node", "-r", "./dist/tracing.js", "dist/main.js"]

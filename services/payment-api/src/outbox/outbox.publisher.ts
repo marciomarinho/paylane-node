@@ -40,8 +40,8 @@ export class OutboxPublisher {
 
   /**
    * `POLL_MS` is read at class-definition time by the decorator, so it is a constant here rather
-   * than config. One second matches the JVM build; ADR 001 covers when to reach for LISTEN/NOTIFY
-   * instead.
+   * than config. One second is the latency the settlement path tolerates; ADR 001 covers when to
+   * reach for LISTEN/NOTIFY instead.
    */
   @Interval('outbox-poll', 1000)
   async tick(): Promise<void> {

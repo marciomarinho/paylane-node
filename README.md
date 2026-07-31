@@ -10,7 +10,6 @@ Idempotent writes · transactional outbox · effectively‑once consumption · d
 [![last commit](https://img.shields.io/github/last-commit/marciomarinho/paylane-node?style=flat-square&logo=git&logoColor=white&color=6e5494)](https://github.com/marciomarinho/paylane-node/commits/main)
 [![top language](https://img.shields.io/github/languages/top/marciomarinho/paylane-node?style=flat-square&logo=typescript&logoColor=white&color=3178c6)](https://github.com/marciomarinho/paylane-node)
 [![code size](https://img.shields.io/github/languages/code-size/marciomarinho/paylane-node?style=flat-square&color=555555)](https://github.com/marciomarinho/paylane-node)
-[![the Java original](https://img.shields.io/badge/ported%20from-marciomarinho%2Fpaylane-e0234e?style=flat-square&logo=openjdk&logoColor=white)](https://github.com/marciomarinho/paylane)
 
 [![CI](https://img.shields.io/badge/CI-GitLab%20·%206%20stages-fc6d26?style=flat-square&logo=gitlab&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/.gitlab-ci.yml)
 [![coverage](https://img.shields.io/badge/domain%20%2B%20service%20coverage-92.7%25-3ddc97?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
@@ -38,46 +37,49 @@ out of `bench/run.sh`, and `./scripts/demo.sh` **exits non‑zero if the ledger 
 
 ## Contents
 
-|                                                                                                            |                                                                                                                                                   |
-| ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Why this exists](#-why-this-exists) · [The system](#-the-system) · [Run it](#-run-it-in-90-seconds)       | [The five guarantees](#-the-five-guarantees) · [Dashboard](#-the-dashboard) · [API‑first](#-api-first-by-construction)                            |
-| [Testing](#-testing) · [Bugs it caught](#five-bugs-these-suites-caught) · [Observability](#-observability) | [Benchmark](#-benchmark-one-application-two-http-adapters) · [CI/CD](#-cicd) · [Porting notes](#-porting-notes-what-the-runtime-forced-to-change) |
-| [Repo layout](#-repo-layout) · [Data model](#-data-model) · [Decisions (ADRs)](#-design-decisions)         | [What's next](#-what-id-do-next-at-production-scale)                                                                                              |
+|                                                                                                            |                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [Why this exists](#-why-this-exists) · [The system](#-the-system) · [Run it](#-run-it-in-90-seconds)       | [The five guarantees](#-the-five-guarantees) · [Dashboard](#-the-dashboard) · [API‑first](#-api-first-by-construction)        |
+| [Testing](#-testing) · [Bugs it caught](#five-bugs-these-suites-caught) · [Observability](#-observability) | [Benchmark](#-benchmark-one-application-two-http-adapters) · [CI/CD](#-cicd) · [Implementation notes](#-implementation-notes) |
+| [Repo layout](#-repo-layout) · [Data model](#-data-model) · [Decisions (ADRs)](#-design-decisions)         | [What's next](#-what-id-do-next-at-production-scale)                                                                          |
 
 ---
 
 ## 🎯 Why this exists
 
-This is a **port of [paylane](https://github.com/marciomarinho/paylane) (Java 25 / Spring Boot) to
-NestJS / TypeScript / Node 20.** The domain
-model, the invariants and the failure modes are the same by design — that part was already proven.
-What this repository demonstrates is the ability to carry that engineering into a different runtime
-**without softening any of it**, and to be explicit about the places where the runtime refused to do
-what the original did.
+Payments systems fail in specific, expensive ways: a retried request charges twice, a lost event
+means a merchant is never paid, a rounding error means the books do not balance and nobody can say
+why. Those failure modes are well understood, and so are the patterns that prevent them.
+
+**This repository implements them for real, and proves each one with a test that fails if it stops
+holding.** Not a tutorial and not a skeleton — a system where you can take a payment, watch the event
+cross a real queue, settle it, and check that the ledger nets to zero.
 
 <table>
-<tr><th align="left">The hard parts, kept</th><th align="left">What the runtime forced to change</th></tr>
+<tr><th align="left">The guarantees it holds</th><th align="left">The engineering that earns them</th></tr>
 <tr valign="top"><td>
 
-- Idempotency committing **atomically** with its effect
-- Transactional outbox, publish‑then‑mark
-- At‑least‑once delivery → effectively‑once processing
-- Double‑entry ledger, invariant enforced twice
-- `Σpayments − fees = payout` reconciliation
-- Money as integer minor units, everywhere
+- A retry never charges twice, whatever the network did
+- An event is never lost, and never invented
+- A redelivered message is a no‑op, not a second payout
+- Every journal entry balances, at two independent boundaries
+- A batch that cannot be explained is parked, not paid
+- Money is exact — integer minor units, everywhere
 
 </td><td>
 
-- `@Transactional` had to be **built** on `AsyncLocalStorage`
-- Money needed **defending** — every number is a double
-- Trace context injected **explicitly**, not by an agent
-- The reactive twin became a **runtime adapter switch**
-- The event feed became **real** (SSE) instead of simulated
+- `@Transactional` on `AsyncLocalStorage`, so the key and the effect share one COMMIT
+- A transactional outbox, publishing before it marks
+- A dedupe that rolls back with the writes it guards
+- A domain invariant plus a deferred Postgres trigger
+- Reconciliation that re‑derives every fee it was given
+- A `BIGINT` parser that throws rather than lose a cent
 
 </td></tr>
 </table>
 
-<sub>Details in <a href="#-porting-notes-what-the-runtime-forced-to-change">Porting notes</a>.</sub>
+<sub>The reasoning behind each is in the <a href="#-design-decisions">ADRs</a>; the implementation
+details worth reading are in <a href="#-implementation-notes">Implementation notes</a>.</sub>
 
 **At a glance**
 
@@ -487,7 +489,7 @@ alerting cannot disagree about whether a guarantee held.
 
 ---
 
-## 📜 API‑first by construction
+## 📜 API-first by construction
 
 The DTO decorators **are** the specification. One declaration drives runtime validation, the published
 contract, and the frontend's types.
@@ -607,9 +609,9 @@ suites existing at all.
 
 ## 🔭 Observability
 
-Every service loads the OpenTelemetry Node SDK via `node -r ./dist/tracing.js` — the counterpart of the
-JVM build's `-javaagent`, and inert unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so tests and plain
-`node dist/main.js` are unaffected.
+Every service loads the OpenTelemetry Node SDK via `node -r ./dist/tracing.js`, so instrumentation is
+in place before the application requires `http`, `pg` or the AWS SDK. It is inert unless
+`OTEL_EXPORTER_OTLP_ENDPOINT` is set, so tests and plain `node dist/main.js` are unaffected.
 
 The interesting part is the async hop. `traceparent` rides the SNS message attributes, survives into SQS
 via raw message delivery, and is extracted by the consumer — so one payment's journey through three
@@ -639,16 +641,18 @@ Prometheus scrapes each service's `/metrics` — prom‑client defaults plus a r
 
 ![Grafana Explore querying paylane_domain_events_total from Prometheus, showing eleven live series across all three services: payment-api idempotency.replay and idempotency.conflict, outbox.published, payment.authorized and payment.captured, ledger.entry_posted, and settlement-worker settlement.batch_settled, settlement.capture_recorded, sqs.processed and sqs.failed](docs/metrics.png)
 
-> The metric to watch on this runtime is **event‑loop lag**. It is the direct analogue of carrier‑thread
-> pinning on the JVM: the signal that something is starving the request path.
+> The metric to watch on this runtime is **event‑loop lag** — the direct signal that something is
+> starving the request path. A rising lag means callbacks are queueing behind synchronous work, and it
+> will show up here before latency does.
 
 ---
 
 ## ⚡ Benchmark: one application, two HTTP adapters
 
-The JVM build answered _"virtual threads or reactive?"_ by maintaining a byte‑for‑byte behavioural twin
-on a different stack. On Node that question has no equivalent — there is one concurrency model — so the
-question that **is** live gets asked instead: _how much does the HTTP layer itself cost?_
+The usual concurrency question — how do we avoid tying up a worker per in‑flight request? — has no
+interesting answer on this runtime, because the answer is structural: `await` on IO yields the event
+loop. So the question actually worth measuring is a different one: _how much does the HTTP layer
+itself cost?_
 
 `HTTP_ADAPTER=express|fastify` switches the adapter over **identical** domain code. `bench/run.sh` starts
 two containers from the same image differing only in that variable, against their own database, and runs
@@ -704,8 +708,9 @@ Actual output of `./scripts/backpressure.sh`, asking for 5,000,000 rows and read
 ```
 
 Memory **flat** while the client's read rate governs production. The notable part is the cost:
-`pipeline()` and a `Transform`, in a service whose other handlers are ordinary async methods. On the JVM
-the equivalent exhibit required a second application on a different stack.
+`pipeline()` and a `Transform`, in a service whose other handlers are ordinary async methods.
+Streaming with real backpressure needed no separate programming model and no colouring of the
+surrounding code.
 
 ---
 
@@ -878,16 +883,18 @@ writable before the thing they guard exists.</sub>
 
 ---
 
-## 🔧 Porting notes: what the runtime forced to change
+## 🔧 Implementation notes
 
-The interesting part of a port is where the target runtime refuses to do what the source did.
+The parts of the build where the runtime shaped the answer, and the reasoning is worth having written
+down.
 
-### `@Transactional` had to be built
+### Declarative transactions, without a thread to bind to
 
-Spring propagates a transaction through a thread‑local. Node has no threads to bind to, so it binds to
-the **async execution context** instead: `AsyncLocalStorage` pins one pooled client for the duration of a
-callback, and every query on that async stack picks it up automatically. Repositories therefore take no
-`client` parameter and know nothing about transactions.
+The guarantee this whole design rests on is _"the key row and the effect commit together"_, which
+means transaction propagation has to be invisible and reliable. There is no thread to hang a
+transaction off, so it binds to the **async execution context** instead: `AsyncLocalStorage` pins one
+pooled client for the duration of a callback, and every query on that async stack picks it up
+automatically. Repositories therefore take no `client` parameter and know nothing about transactions.
 
 ```ts
 @Transactional()                                            // propagation REQUIRED — nested calls
@@ -897,16 +904,18 @@ async capture(paymentId: string): Promise<PaymentView> {}   // join, producing o
 async postEntry(entry: JournalEntry): Promise<JournalEntryView> {}
 ```
 
-> **One place this beats the Spring original.** Because the decorator wraps the prototype method rather
-> than routing through a proxy, a **self‑call is still transactional**. `SettlementService` in the Java
-> version needed a `@Lazy` self‑injection workaround to make its per‑merchant `@Transactional` apply from
-> `runSettlement()`; that workaround is gone.
+Three details that are easy to get wrong:
 
-The decorator is `async` deliberately, so a missing runner surfaces as a _rejection_ rather than a
-synchronous throw that would escape a caller's `.catch()`. And it resolves through a named
-`transaction-runner` registry with a documented test seam (`usePassthroughTransactions()`), because the
-alternative — letting `@Transactional` quietly become a no‑op when nothing is bound — would let a
-production misconfiguration ship as a silently non‑transactional write.
+- **Self-calls are transactional.** The decorator wraps the prototype method rather than routing
+  through a proxy object, so `this.settleMerchant(...)` called from `runSettlement()` really does open
+  its own transaction. Proxy-based implementations of this pattern typically do not, and need the class
+  to inject a reference to itself to work around it.
+- **The decorator is `async` on purpose.** A missing runner surfaces as a _rejection_ rather than a
+  synchronous throw that would escape a caller's `.catch()` and become an unhandled exception.
+- **Nothing bound is an error, not a no-op.** It resolves through a named `transaction-runner` registry
+  with an explicit test seam (`usePassthroughTransactions()`). Letting `@Transactional` quietly do
+  nothing when unbound would let a production misconfiguration ship as a silently non-transactional
+  write — the exact failure this is meant to prevent.
 
 ### Money needed defending
 
@@ -916,20 +925,16 @@ production misconfiguration ship as a silently non‑transactional write.
 | `SUM(bigint)` returns `NUMERIC`, handed back as a string | `account_balance` casts the sum back to `BIGINT`. Without it, summing balances is string concatenation — the bug that shipped and got caught |
 | Float creeping into fee arithmetic                       | One multiplication, immediately rounded to an integer; asserted at the rounding boundaries and by a property test                            |
 
-### Everything else
+### Smaller decisions, and why
 
-| Java / Spring                        | Node / NestJS                                              | Why                                                                                                       |
-| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Flyway                               | ~120‑line SQL migrator with checksums                      | Same contract — a container that is up has a current schema. Editing an applied migration is a hard error |
-| `-javaagent` OTel agent              | `node -r ./dist/tracing.js`                                | Same idea: instrumentation loads before the app so it can patch modules as they are required              |
-| Agent‑injected SNS/SQS trace context | Explicit `injectTraceContext()` / `withExtractedContext()` | Four lines, fewer moving parts, and much easier to point at in review                                     |
-| jqwik property tests                 | `fast-check`                                               | Same property: for any random capture/payout sequence, the books net to zero                              |
-| Testcontainers (JVM)                 | Testcontainers (Node)                                      | Same real Postgres. Pinned to the v11 line, because v12 pulls an `undici` that requires Node 22           |
-| WebFlux behavioural twin             | `HTTP_ADAPTER` switch                                      | One codebase to keep honest instead of two kept identical by discipline                                   |
-| Simulated browser event feed         | Real SSE from two services                                 | SSE cost less than the simulation it replaced                                                             |
-| `ProblemDetail`                      | `ProblemDetailsFilter` on `HttpAdapterHost`                | Same RFC 7807 contract, written against the adapter abstraction so it works on both                       |
-
----
+| Choice                                                                 | Why not the obvious alternative                                                                                                                                                                                             |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A ~120-line SQL migrator with checksums                                | An ORM's migration tooling would pull in the ORM. Editing an already-applied migration is a hard error here, because a schema that silently differs between environments is not a class of bug worth tolerating in a ledger |
+| `node -r ./dist/tracing.js` rather than importing the SDK in `main.ts` | Instrumentation patches modules as they load, so it has to be in place _before_ the app requires `http` or `pg`. An import inside `main.ts` is already too late                                                             |
+| Explicit `injectTraceContext()` / `withExtractedContext()`             | Auto-instrumenting the messaging hop works until a dependency bump changes it. Four readable lines cannot silently stop working                                                                                             |
+| `ProblemDetailsFilter` written against `HttpAdapterHost`               | Reaching for an Express `Response` would tie the error contract to one adapter and quietly falsify ADR 003                                                                                                                  |
+| Testcontainers pinned to the v11 line                                  | v12 pulls an `undici` that requires Node 22 and fails at import on Node 20                                                                                                                                                  |
+| A real SSE feed instead of a simulated one                             | Simulating it in the browser is _more_ code than streaming the real events, and it cannot catch a broken pipeline                                                                                                           |
 
 ## 🚧 What I'd do next at production scale
 

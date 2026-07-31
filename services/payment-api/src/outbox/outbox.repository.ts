@@ -47,8 +47,8 @@ export class OutboxRepository {
    *
    * `FOR UPDATE SKIP LOCKED` is the part worth noticing: it means several payment-api replicas can
    * poll the same outbox concurrently and each gets a disjoint batch instead of all of them
-   * publishing the same rows. The JVM single-instance version did not need it; a horizontally
-   * scaled Node deployment does, and it costs one clause.
+   * publishing the same rows. A single instance would not need it; anything horizontally scaled
+   * does, and it costs one clause.
    */
   async claimUnpublished(limit: number): Promise<OutboxMessage[]> {
     const rows = await this.db.query<OutboxRow>(

@@ -8,7 +8,7 @@ import { currentTransactionRunner } from './transaction-runner';
 type AsyncMethod = (...args: never[]) => Promise<unknown>;
 
 /**
- * `@Transactional()` — the direct analogue of Spring's `@Transactional`.
+ * `@Transactional()` — declarative transaction boundaries.
  *
  * ```ts
  * @Transactional()
@@ -24,9 +24,10 @@ type AsyncMethod = (...args: never[]) => Promise<unknown>;
  * The connection travels via `AsyncLocalStorage` (see `Database`), so nothing in between has to
  * thread a client through — which is what lets repositories stay ignorant of transactions entirely.
  *
- * Unlike Spring's proxy-based version, this wraps the prototype method itself, so a *self-call*
- * (`this.settleMerchant(...)` from another method on the same class) is still transactional. That
- * removes the self-injection workaround the Spring implementation needed.
+ * This wraps the prototype method itself rather than routing through a proxy object, so a
+ * *self-call* (`this.settleMerchant(...)` from another method on the same class) is still
+ * transactional. Proxy-based implementations of this pattern typically are not, and need the
+ * class to inject a reference to itself to work around it.
  */
 export function Transactional(options: TxOptions = {}) {
   return function transactionalDecorator<T extends AsyncMethod>(

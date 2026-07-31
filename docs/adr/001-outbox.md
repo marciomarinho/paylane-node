@@ -50,6 +50,6 @@ We chose the application-level outbox over log-based CDC (e.g. Debezium) because
 - A poll loop adds latency (1s by default) between capture and publish. Acceptable here; tunable,
   and replaceable with `LISTEN/NOTIFY` if sub-second matters.
 - The poller claims rows with `FOR UPDATE SKIP LOCKED`, so several payment-api replicas can poll the
-  same table and each gets a disjoint batch instead of all of them publishing the same rows. This is
-  the one place the Node port is deliberately stricter than the original single-instance JVM build.
+  same table and each gets a disjoint batch instead of all of them publishing the same rows. A single
+  instance would not need it; anything horizontally scaled does, and it costs one clause.
 - The `outbox` table needs periodic pruning of published rows in production.

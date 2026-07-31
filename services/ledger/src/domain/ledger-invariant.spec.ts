@@ -12,8 +12,6 @@ import { Posting } from './posting';
  * that make the 2.9% land on a rounding boundary. Every `JournalEntry` must balance (or construction
  * throws), and the aggregate across all accounts must net to zero: money is only ever moved between
  * accounts, never created.
- *
- * It is the direct counterpart of the jqwik property in the Java build.
  */
 describe('ledger invariants (property-based)', () => {
   const applyEntry = (balances: Map<string, number>, entry: JournalEntry): void => {

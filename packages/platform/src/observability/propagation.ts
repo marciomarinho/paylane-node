@@ -16,8 +16,8 @@ export type Carrier = Record<string, string>;
  * This is the async hop that makes one payment a single trace. The publisher writes `traceparent`
  * into the SNS message attributes; with raw message delivery those attributes survive into SQS, and
  * the consumer extracts them so its spans join the same trace rather than starting a new one.
- * The JVM build got this from the agent's messaging instrumentation; doing it explicitly here is
- * both fewer moving parts and considerably easier to point at in a review.
+ * Doing it explicitly rather than relying on an auto-instrumentation to cover the messaging hop
+ * means it is four readable lines that cannot silently stop working after a dependency bump.
  */
 export function injectTraceContext(): Carrier {
   const carrier: Carrier = {};

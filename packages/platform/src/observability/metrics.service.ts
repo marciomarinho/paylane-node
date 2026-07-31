@@ -8,12 +8,11 @@ export interface ObservabilityOptions {
 }
 
 /**
- * Prometheus registry for one service. Default process/runtime metrics (event-loop lag, heap, GC)
- * plus a request histogram — the Node counterparts of what Micrometer exposed via
- * `/actuator/prometheus`, scraped from `/metrics` by the same Prometheus config.
+ * Prometheus registry for one service: default process and runtime metrics (event-loop lag, heap,
+ * GC) plus a request histogram, scraped from `/metrics`.
  *
- * Event-loop lag is the metric to actually watch here: on this runtime it is the direct analogue of
- * "are we starving the request path?", the way carrier-thread pinning was on the JVM.
+ * Event-loop lag is the metric to actually watch here. It is the direct signal for "is something
+ * starving the request path?" — a rising lag means callbacks are queueing behind synchronous work.
  */
 @Injectable()
 export class MetricsService {

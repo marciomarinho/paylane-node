@@ -17,9 +17,9 @@ export interface SnsOptions {
  * The trace-context injection is the interesting line. `traceparent` goes into the message
  * attributes, and because the SNS→SQS subscription uses raw message delivery those attributes
  * survive to the consumer, which extracts them and parents its spans to this one. One payment is
- * therefore one trace all the way across the async boundary. The JVM build got that from the
- * OpenTelemetry agent's messaging instrumentation; here it is four explicit lines, which is both
- * fewer moving parts and much easier to point at.
+ * therefore one trace all the way across the async boundary. Injecting it explicitly rather than
+ * leaning on an auto-instrumentation keeps it to four readable lines that cannot silently stop
+ * working after a dependency bump.
  */
 @Injectable()
 export class SnsPublisher implements OnApplicationShutdown {

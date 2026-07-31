@@ -49,14 +49,13 @@ interface Queryable {
 /**
  * Pooled Postgres access with **declarative transactions**.
  *
- * The interesting part is `AsyncLocalStorage`. Spring propagates a transaction through a
- * thread-local; Node has no threads to bind to, so we bind to the async execution context
- * instead. `transaction()` pins one pooled client into that context, and every `query()` on the
- * same async stack — however deep, across as many awaits and repositories as it likes — picks that
- * client up automatically. Repositories therefore take no `client` parameter and know nothing
+ * The interesting part is `AsyncLocalStorage`. There is no thread to hang a transaction off, so it
+ * binds to the *async execution context* instead: `transaction()` pins one pooled client into that
+ * context, and every `query()` on the same async stack — however deep, across as many awaits and
+ * repositories as it likes — picks that client up automatically. Repositories therefore take no `client` parameter and know nothing
  * about transactions, which is what makes {@link Transactional} possible at all.
  *
- * Nesting joins the outer transaction (Spring's `PROPAGATION_REQUIRED`): a service method that is
+ * Nesting joins the outer transaction (propagation REQUIRED): a service method that is
  * itself `@Transactional` and calls two `@Transactional` repository methods still produces exactly
  * one BEGIN/COMMIT, so "the payment state change and the outbox row commit atomically" is true by
  * construction rather than by convention.

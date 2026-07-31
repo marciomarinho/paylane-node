@@ -42,11 +42,11 @@ corrections are reversing entries. Balances are a view over the journal, rebuild
 - Row locks (`FOR UPDATE`) remain the better tool if we ever need a single, provably hot account to
   serialize with minimal aborts. We would revisit then, with numbers.
 
-## The Node-specific hazard: money is a double
+## The hazard worth designing around: money is a double
 
-The JVM version stored money in a `long` and read it with `rs.getLong(...)`. On Node every number is
-an IEEE-754 double, exact only below 2^53, and the `pg` driver returns `BIGINT` as a **string** for
-exactly that reason.
+Every number in this runtime is an IEEE-754 double, exact only below 2^53 — and the `pg` driver
+returns `BIGINT` as a **string** for exactly that reason. A ledger that stores cents in a `BIGINT`
+therefore has a precision cliff sitting directly on its read path.
 
 Two consequences are baked into this implementation:
 

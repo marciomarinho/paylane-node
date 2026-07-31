@@ -8,8 +8,7 @@ import { loadConfig } from './config';
 async function bootstrap(): Promise<void> {
   const config = loadConfig();
 
-  // Migrate before serving, the same contract Flyway gave the JVM build: a container that is up is
-  // a container whose schema is current.
+  // Migrate before serving, so a container that is up is a container whose schema is current.
   await migrate({
     connectionString: config.databaseUrl,
     directory: join(__dirname, '..', 'migrations'),

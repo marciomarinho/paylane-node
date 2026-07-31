@@ -10,11 +10,11 @@ import { createFastifyAdapter, FASTIFY_APP_OPTIONS } from './http-adapter';
 /**
  * The HTTP adapter is a runtime switch, not a second application.
  *
- * The JVM build answered "virtual threads or reactive?" by maintaining a byte-for-byte behavioural
- * twin of this service on a different stack. Here the equivalent question — Express or Fastify, i.e.
- * how much does the HTTP layer itself cost on an IO-bound path — is one environment variable over
- * *identical* domain code, because both adapters sit behind the same Nest abstraction. Same
- * benchmark, one codebase to keep honest. See ADR 003.
+ * "How much does the HTTP layer itself cost on an IO-bound path?" is a fair question, and the
+ * honest way to answer it is to measure rather than argue. Express or Fastify is one environment
+ * variable over *identical* domain code, because both adapters sit behind the same Nest
+ * abstraction — so any difference the benchmark finds is attributable to the HTTP layer and
+ * nothing else. One codebase to keep honest. See ADR 003.
  */
 async function createApp(config: PaymentApiConfig) {
   if (config.httpAdapter === 'fastify') {

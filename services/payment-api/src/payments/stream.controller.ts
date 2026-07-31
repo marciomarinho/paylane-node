@@ -10,8 +10,7 @@ const MAX_FIREHOSE_ROWS = 50_000_000;
 const CURSOR_BATCH = 200;
 
 /**
- * Streaming endpoints — the exhibit for where an event-loop runtime structurally wins, and the
- * counterpart to the JVM build's WebFlux twin (ADR 003).
+ * Streaming endpoints — the exhibit for where an event-loop runtime structurally wins (ADR 003).
  *
  * `GET /payments/stream` pages the whole payment table through a **server-side Postgres cursor**
  * and writes newline-delimited JSON. Demand propagates end to end: the socket's write buffer
@@ -22,10 +21,9 @@ const CURSOR_BATCH = 200;
  * `GET /payments/firehose?count=N` is the same plumbing with a synthetic generator, so the effect
  * can be demonstrated at any scale without seeding millions of rows.
  *
- * Node reaches this shape with `pipeline()` and no colouring of the rest of the codebase — the
- * request/response handlers in this same service are ordinary async methods. That is the actual
- * difference from the Java version, where the streaming story required a second application built
- * on a different stack.
+ * The cost of reaching this shape is worth noticing: `pipeline()` and a `Transform`, with no
+ * colouring of the rest of the codebase — the request/response handlers in this same service are
+ * ordinary async methods.
  */
 @ApiTags('streaming')
 @Controller('payments')

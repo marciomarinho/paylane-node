@@ -10,9 +10,8 @@ import { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION } from '@opentelemetry/semantic
  *
  * This must run before anything else is `require`d, because auto-instrumentation works by patching
  * modules (`http`, `pg`, `express`/`fastify`, the AWS SDK) as they load. Each service therefore has
- * a tiny `tracing.ts` entry that calls this, wired in via `node -r ./dist/tracing.js dist/main.js`
- * — the Node equivalent of the JVM version's `-javaagent`, and for the same reason: the app code
- * stays free of tracing plumbing.
+ * a tiny `tracing.ts` entry that calls this, wired in via `node -r ./dist/tracing.js dist/main.js`,
+ * which keeps the application code free of tracing plumbing.
  *
  * No-ops unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so tests and plain `node dist/main.js` are
  * unaffected.

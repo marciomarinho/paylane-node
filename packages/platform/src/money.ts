@@ -2,10 +2,10 @@
  * Money is signed integer **minor units** (cents) everywhere in paylane. No floats, no decimal
  * library, no rounding drift: a payment of A$120.00 is the number `12000`.
  *
- * The Node-specific hazard the JVM does not have is that `number` is a double, so an integer is
- * only exact below 2^53. Postgres `BIGINT` therefore arrives as a *string* from `pg` by default,
- * and {@link configureMoneyTypeParsers} installs a parser that converts it and refuses anything
- * that would silently lose precision — a loud failure instead of a wrong balance.
+ * The hazard to design around is that `number` is a double, so an integer is only exact below
+ * 2^53. Postgres `BIGINT` therefore arrives as a *string* from `pg` by default, and
+ * {@link configureMoneyTypeParsers} installs a parser that converts it and refuses anything that
+ * would silently lose precision — a loud failure instead of a wrong balance.
  */
 import { types as pgTypes } from 'pg';
 
@@ -58,9 +58,9 @@ export const VARIABLE_FEE_RATE = 0.029;
 /**
  * Fee for one captured payment, in minor units.
  *
- * `Math.round` here matches the JVM `Math.round` in the original: half-up on the .5 boundary.
- * The multiplication is the only place a float touches money, and the result is immediately
- * rounded back to an integer, so no fraction of a cent survives into the ledger.
+ * `Math.round` is half-up on the .5 boundary. The multiplication is the only place a float touches
+ * money, and the result is immediately rounded back to an integer, so no fraction of a cent
+ * survives into the ledger.
  */
 export function feeFor(amountMinor: number): number {
   assertMinorUnits(amountMinor);
