@@ -6,14 +6,20 @@
 
 Idempotent writes · transactional outbox · effectively‑once consumption · double‑entry ledger · settlement reconciliation
 
-[![pipeline](https://img.shields.io/badge/CI-GitLab%20·%206%20stages-fc6d26?style=flat-square&logo=gitlab&logoColor=white)](.gitlab-ci.yml)
-[![coverage](https://img.shields.io/badge/domain%20%2B%20service%20coverage-92.7%25-3ddc97?style=flat-square)](#-testing)
-[![tests](https://img.shields.io/badge/tests-153%20unit%20·%2055%20integration%20·%2015%20e2e-4cc9e0?style=flat-square)](#-testing)
-[![node](https://img.shields.io/badge/Node-20-339933?style=flat-square&logo=node.js&logoColor=white)](package.json)
-[![nestjs](https://img.shields.io/badge/NestJS-11-e0234e?style=flat-square&logo=nestjs&logoColor=white)](package.json)
-[![typescript](https://img.shields.io/badge/TypeScript-strict%20·%20zero%20any-3178c6?style=flat-square&logo=typescript&logoColor=white)](tsconfig.base.json)
-[![playwright](https://img.shields.io/badge/Playwright-E2E-2ead33?style=flat-square&logo=playwright&logoColor=white)](e2e)
-[![otel](https://img.shields.io/badge/OpenTelemetry-Tempo-425cc7?style=flat-square&logo=opentelemetry&logoColor=white)](#-observability)
+[![repo](https://img.shields.io/badge/GitHub-marciomarinho%2Fpaylane--node-181717?style=flat-square&logo=github&logoColor=white)](https://github.com/marciomarinho/paylane-node)
+[![last commit](https://img.shields.io/github/last-commit/marciomarinho/paylane-node?style=flat-square&logo=git&logoColor=white&color=6e5494)](https://github.com/marciomarinho/paylane-node/commits/main)
+[![top language](https://img.shields.io/github/languages/top/marciomarinho/paylane-node?style=flat-square&logo=typescript&logoColor=white&color=3178c6)](https://github.com/marciomarinho/paylane-node)
+[![code size](https://img.shields.io/github/languages/code-size/marciomarinho/paylane-node?style=flat-square&color=555555)](https://github.com/marciomarinho/paylane-node)
+[![the Java original](https://img.shields.io/badge/ported%20from-marciomarinho%2Fpaylane-e0234e?style=flat-square&logo=openjdk&logoColor=white)](https://github.com/marciomarinho/paylane)
+
+[![CI](https://img.shields.io/badge/CI-GitLab%20·%206%20stages-fc6d26?style=flat-square&logo=gitlab&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/.gitlab-ci.yml)
+[![coverage](https://img.shields.io/badge/domain%20%2B%20service%20coverage-92.7%25-3ddc97?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
+[![tests](https://img.shields.io/badge/tests-153%20unit%20·%2055%20integration%20·%2015%20e2e-4cc9e0?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
+[![node](https://img.shields.io/badge/Node-20-339933?style=flat-square&logo=node.js&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/package.json)
+[![nestjs](https://img.shields.io/badge/NestJS-11-e0234e?style=flat-square&logo=nestjs&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/package.json)
+[![typescript](https://img.shields.io/badge/TypeScript-strict%20·%20zero%20any-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/tsconfig.base.json)
+[![playwright](https://img.shields.io/badge/Playwright-E2E-2ead33?style=flat-square&logo=playwright&logoColor=white)](https://github.com/marciomarinho/paylane-node/tree/main/e2e)
+[![otel](https://img.shields.io/badge/OpenTelemetry-Tempo-425cc7?style=flat-square&logo=opentelemetry&logoColor=white)](https://github.com/marciomarinho/paylane-node#-observability)
 
 </div>
 
@@ -42,7 +48,8 @@ out of `bench/run.sh`, and `./scripts/demo.sh` **exits non‑zero if the ledger 
 
 ## 🎯 Why this exists
 
-This is a **port of paylane (Java 25 / Spring Boot) to NestJS / TypeScript / Node 20.** The domain
+This is a **port of [paylane](https://github.com/marciomarinho/paylane) (Java 25 / Spring Boot) to
+NestJS / TypeScript / Node 20.** The domain
 model, the invariants and the failure modes are the same by design — that part was already proven.
 What this repository demonstrates is the ability to carry that engineering into a different runtime
 **without softening any of it**, and to be explicit about the places where the runtime refused to do
