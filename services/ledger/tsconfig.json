@@ -1,0 +1,14 @@
+{
+  // Editor / typecheck / test config. `paths` points at the platform *sources* so tests and IDEs
+  // work without a build step. The emitting config (tsconfig.build.json) deliberately does not,
+  // so compiled output resolves @paylane/platform through the workspace symlink instead.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node", "jest"],
+    "paths": {
+      "@paylane/platform": ["../../packages/platform/src"]
+    }
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

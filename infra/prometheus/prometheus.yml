@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: paylane-services
+    # Node services expose prom-client's registry here (default process/runtime metrics plus the
+    # request histogram and paylane_domain_events_total).
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - payment-api:8081
+          - ledger:8082
+          - settlement-worker:8083
+        labels:
+          stack: paylane

@@ -1,0 +1,45 @@
+{
+  "name": "paylane-node",
+  "version": "1.0.0",
+  "private": true,
+  "description": "paylane on Node — NestJS/TypeScript payments platform: idempotency, transactional outbox, effectively-once consumption, double-entry ledger",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.11"
+  },
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "dashboard",
+    "e2e"
+  ],
+  "scripts": {
+    "build": "npm run build -w @paylane/platform && npm run build -w @paylane/ledger -w @paylane/payment-api -w @paylane/settlement-worker",
+    "build:dashboard": "npm run build -w @paylane/dashboard",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "test:unit": "npm run test:unit --workspaces --if-present",
+    "test:int": "npm run test:int --workspaces --if-present",
+    "test:cov": "npm run test:cov --workspaces --if-present && node scripts/coverage-summary.mjs",
+    "test:e2e": "npm run test -w @paylane/e2e",
+    "lint": "eslint .",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "openapi": "npm run openapi -w @paylane/ledger -w @paylane/payment-api -w @paylane/settlement-worker",
+    "migrate": "npm run migrate -w @paylane/ledger && npm run migrate -w @paylane/payment-api && npm run migrate -w @paylane/settlement-worker",
+    "demo": "./scripts/demo.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/jest": "30.0.0",
+    "@types/node": "20.19.9",
+    "eslint": "10.8.0",
+    "eslint-config-prettier": "10.1.5",
+    "jest": "30.4.2",
+    "jest-junit": "^17.0.0",
+    "prettier": "3.6.2",
+    "ts-jest": "29.4.12",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.65.0"
+  }
+}

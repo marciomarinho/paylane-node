@@ -1,0 +1,379 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/journal-entries": {
+      "post": {
+        "description": "Idempotent on `externalRef`: re-posting the same ref returns the entry recorded the first time, which is what makes the at-least-once event path safe. The legs must sum to zero — checked in the domain and again by a deferred constraint trigger in Postgres.",
+        "operationId": "LedgerController_post",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PostEntryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The postings do not sum to zero, or a leg is malformed."
+          },
+          "422": {
+            "description": "A posting references an unknown account code."
+          }
+        },
+        "summary": "Post a balanced journal entry",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/journal-entries/recent": {
+      "get": {
+        "description": "What just moved. Corrections appear here as new reversing entries, never as edits.",
+        "operationId": "LedgerController_recent",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 10,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/JournalEntryView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "The tail of the journal, newest first",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/journal-entries/{ref}": {
+      "get": {
+        "operationId": "LedgerController_byRef",
+        "parameters": [
+          {
+            "name": "ref",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "capture:6d2d5a5e-1f4c-4d9e-9a1b-8f0d2e4c6a71",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalEntryView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No entry has been posted with that reference."
+          }
+        },
+        "summary": "Fetch a journal entry by its external reference",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/accounts": {
+      "get": {
+        "description": "Balances are derived by re-summing the journal, never stored. They sum to zero.",
+        "operationId": "LedgerController_accounts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AccountBalanceView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Every account balance",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/accounts/{code}/balance": {
+      "get": {
+        "operationId": "LedgerController_balance",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": "merchant_payable",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountBalanceView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such account code."
+          }
+        },
+        "summary": "One account balance",
+        "tags": [
+          "ledger"
+        ]
+      }
+    },
+    "/trial-balance": {
+      "get": {
+        "description": "Every account plus the total across all of them, which must be 0. This is the invariant the whole design protects, exposed so it can be checked from the outside at any time.",
+        "operationId": "LedgerController_trialBalance",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AccountBalanceView"
+                      }
+                    },
+                    "totalMinor": {
+                      "type": "number",
+                      "example": 0
+                    },
+                    "balanced": {
+                      "type": "boolean",
+                      "example": true
+                    }
+                  },
+                  "required": [
+                    "accounts",
+                    "totalMinor",
+                    "balanced"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "summary": "The trial balance",
+        "tags": [
+          "ledger"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "paylane ledger",
+    "description": "Double-entry ledger. Every journal entry balances to zero, the journal is append-only, and account balances are derived from it rather than stored.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "ledger",
+      "description": ""
+    }
+  ],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "PostingDto": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "example": "scheme_receivable",
+            "description": "Account code from the chart of accounts"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 12000,
+            "description": "Signed amount in minor units (cents). Positive debits the account, negative credits it. Must be non-zero."
+          }
+        },
+        "required": [
+          "account",
+          "amountMinor"
+        ]
+      },
+      "PostEntryRequest": {
+        "type": "object",
+        "properties": {
+          "externalRef": {
+            "type": "string",
+            "example": "capture:6d2d5a5e-1f4c-4d9e-9a1b-8f0d2e4c6a71",
+            "description": "Caller-supplied idempotency key. Re-posting the same ref returns the entry recorded the first time."
+          },
+          "description": {
+            "type": "string",
+            "example": "capture 6d2d5a5e"
+          },
+          "postings": {
+            "description": "At least two legs, and they must sum to exactly zero.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostingDto"
+            }
+          }
+        },
+        "required": [
+          "externalRef",
+          "description",
+          "postings"
+        ]
+      },
+      "PostingView": {
+        "type": "object",
+        "properties": {
+          "accountCode": {
+            "type": "string",
+            "example": "scheme_receivable"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 12000,
+            "description": "Signed minor units"
+          }
+        },
+        "required": [
+          "accountCode",
+          "amountMinor"
+        ]
+      },
+      "JournalEntryView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 42
+          },
+          "externalRef": {
+            "type": "string",
+            "example": "capture:6d2d5a5e-1f4c-4d9e-9a1b-8f0d2e4c6a71"
+          },
+          "description": {
+            "type": "string",
+            "example": "capture 6d2d5a5e"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-07-31T04:12:09.881Z"
+          },
+          "postings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PostingView"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "externalRef",
+          "description",
+          "createdAt",
+          "postings"
+        ]
+      },
+      "AccountBalanceView": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "merchant_payable"
+          },
+          "name": {
+            "type": "string",
+            "example": "Merchant payable"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "ASSET",
+              "LIABILITY",
+              "REVENUE",
+              "EQUITY"
+            ],
+            "example": "LIABILITY"
+          },
+          "currency": {
+            "type": "string",
+            "example": "AUD"
+          },
+          "balanceMinor": {
+            "type": "number",
+            "example": -9680,
+            "description": "Derived by re-summing the journal. Negative means a credit balance. All balances together sum to zero."
+          },
+          "postingCount": {
+            "type": "number",
+            "example": 3,
+            "description": "How many postings contribute to this balance"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "type",
+          "currency",
+          "balanceMinor",
+          "postingCount"
+        ]
+      }
+    }
+  }
+}

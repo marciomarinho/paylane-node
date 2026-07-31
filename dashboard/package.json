@@ -1,0 +1,24 @@
+{
+  "name": "@paylane/dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Merchant-ops dashboard: live payment lifecycle, the outbox→SNS→SQS event pipeline, settlement reconciliation and the double-entry trial balance",
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "node .next/standalone/dashboard/server.js",
+    "typecheck": "tsc --noEmit",
+    "gen:api": "openapi-typescript ../openapi/payment-api.json -o src/lib/generated/payment-api.ts && openapi-typescript ../openapi/settlement.json -o src/lib/generated/settlement.ts && openapi-typescript ../openapi/ledger.json -o src/lib/generated/ledger.ts"
+  },
+  "dependencies": {
+    "next": "^15.5.22",
+    "openapi-fetch": "^0.17.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "openapi-typescript": "^7.13.0"
+  }
+}

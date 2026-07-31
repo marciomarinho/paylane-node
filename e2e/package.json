@@ -1,0 +1,16 @@
+{
+  "name": "@paylane/e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Playwright end-to-end suite: drives the real stack through the money path and asserts the dashboard reflects it",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report",
+    "install:browsers": "playwright install --with-deps chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.62.1"
+  }
+}

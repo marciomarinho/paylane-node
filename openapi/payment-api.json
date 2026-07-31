@@ -1,0 +1,430 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/merchants": {
+      "post": {
+        "operationId": "PaymentsController_createMerchant",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated key. Replaying the same key returns the original response without repeating the effect; reusing it with a different body is a 409.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "pay-12000-attempt-1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMerchantRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MerchantView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing Idempotency-Key, or an invalid body."
+          },
+          "409": {
+            "description": "Idempotency-Key reused with a different body."
+          }
+        },
+        "summary": "Onboard a merchant",
+        "tags": [
+          "payments"
+        ]
+      },
+      "get": {
+        "operationId": "PaymentsController_merchants",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MerchantView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "All merchants",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments": {
+      "post": {
+        "description": "Creates the intent and authorizes it. Emitting `payment.captured` happens on capture, not here.",
+        "operationId": "PaymentsController_createPayment",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated key. Replaying the same key returns the original response without repeating the effect; reusing it with a different body is a 409.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "pay-12000-attempt-1"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentView"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing Idempotency-Key, or an invalid body."
+          },
+          "404": {
+            "description": "Unknown merchant."
+          },
+          "409": {
+            "description": "Idempotency-Key reused with a different body."
+          }
+        },
+        "summary": "Take a payment (create + authorize)",
+        "tags": [
+          "payments"
+        ]
+      },
+      "get": {
+        "operationId": "PaymentsController_list",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PaymentView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Most recent payments",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/{id}/capture": {
+      "post": {
+        "description": "Moves the payment to CAPTURED and writes `payment.captured` to the outbox in the same transaction. Capturing an already-captured payment with a *different* key is a 409 from the state machine — only a replay of the same key is a no-op.",
+        "operationId": "PaymentsController_capture",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Client-generated key. Replaying the same key returns the original response without repeating the effect; reusing it with a different body is a 409.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "example": "pay-12000-attempt-1"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown payment."
+          },
+          "409": {
+            "description": "Illegal state transition, or key reused with a different body."
+          }
+        },
+        "summary": "Capture an authorized payment",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/{id}": {
+      "get": {
+        "operationId": "PaymentsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown payment."
+          }
+        },
+        "summary": "Fetch one payment",
+        "tags": [
+          "payments"
+        ]
+      }
+    },
+    "/payments/stream": {
+      "get": {
+        "description": "Backed by a server-side cursor. Demand propagates from the socket back to Postgres, so memory is bounded by the cursor batch size regardless of how many rows exist.",
+        "operationId": "StreamController_stream",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Stream every payment as newline-delimited JSON",
+        "tags": [
+          "streaming"
+        ]
+      }
+    },
+    "/events": {
+      "get": {
+        "description": "Server-Sent Events. Each event is a JSON PaylaneEvent: { at, source, message, detail }. The most recent events are replayed on connect so a client starts with context.",
+        "operationId": "EventsController_stream",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "An open text/event-stream connection."
+          }
+        },
+        "summary": "Live operational event stream (text/event-stream)",
+        "tags": [
+          "events"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "paylane payment-api",
+    "description": "Merchants and the payment lifecycle. Every write requires an `Idempotency-Key`; the key row and the effect commit in one transaction. `CREATED → AUTHORIZED → CAPTURED` is enforced by the aggregate, and capture emits `payment.captured` through a transactional outbox.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "payments",
+      "description": ""
+    },
+    {
+      "name": "streaming",
+      "description": ""
+    },
+    {
+      "name": "events",
+      "description": ""
+    }
+  ],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "CreateMerchantRequest": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "Acme Coffee"
+          },
+          "settlementAccount": {
+            "type": "string",
+            "example": "BSB-062-000-12345678",
+            "description": "Where payouts are sent"
+          }
+        },
+        "required": [
+          "name",
+          "settlementAccount"
+        ]
+      },
+      "MerchantView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "example": "Acme Coffee"
+          },
+          "settlementAccount": {
+            "type": "string",
+            "example": "BSB-062-000-12345678"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED"
+            ],
+            "example": "ACTIVE"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-07-31T04:10:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "settlementAccount",
+          "status",
+          "createdAt"
+        ]
+      },
+      "CreatePaymentRequest": {
+        "type": "object",
+        "properties": {
+          "merchantId": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9f1c2d3e-4b5a-6c7d-8e9f-0a1b2c3d4e5f"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 12000,
+            "description": "Amount in minor units (cents). A$120.00 is 12000. Never a decimal."
+          },
+          "currency": {
+            "type": "string",
+            "example": "AUD",
+            "default": "AUD",
+            "description": "ISO 4217 code"
+          }
+        },
+        "required": [
+          "merchantId",
+          "amountMinor"
+        ]
+      },
+      "PaymentView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amountMinor": {
+            "type": "number",
+            "example": 12000
+          },
+          "currency": {
+            "type": "string",
+            "example": "AUD"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "CREATED",
+              "AUTHORIZED",
+              "CAPTURED",
+              "SETTLED",
+              "FAILED"
+            ],
+            "example": "AUTHORIZED"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-07-31T04:12:09.881Z"
+          },
+          "updatedAt": {
+            "type": "string",
+            "example": "2026-07-31T04:12:09.905Z"
+          }
+        },
+        "required": [
+          "id",
+          "merchantId",
+          "amountMinor",
+          "currency",
+          "status",
+          "createdAt",
+          "updatedAt"
+        ]
+      }
+    }
+  }
+}

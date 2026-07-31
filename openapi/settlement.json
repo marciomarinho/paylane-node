@@ -1,0 +1,207 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/settlements/run": {
+      "post": {
+        "description": "Batches each merchant's pending captures, reconciles, and pays out. The nightly cron calls the same code path, so the on-demand and scheduled runs cannot drift apart.",
+        "operationId": "SettlementController_run",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The batches this run created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettlementBatchView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Run settlement now",
+        "tags": [
+          "settlements"
+        ]
+      }
+    },
+    "/settlements": {
+      "get": {
+        "operationId": "SettlementController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettlementBatchView"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "All settlement batches, newest first",
+        "tags": [
+          "settlements"
+        ]
+      }
+    },
+    "/settlements/pending": {
+      "get": {
+        "description": "The settlement backlog — a stuck consumer or poller shows up here first.",
+        "operationId": "SettlementController_pending",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pendingItems": {
+                      "type": "number",
+                      "example": 3
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "How many captures are awaiting settlement",
+        "tags": [
+          "settlements"
+        ]
+      }
+    },
+    "/settlements/{id}": {
+      "get": {
+        "operationId": "SettlementController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementBatchView"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such batch."
+          }
+        },
+        "summary": "One settlement batch",
+        "tags": [
+          "settlements"
+        ]
+      }
+    },
+    "/events": {
+      "get": {
+        "description": "Server-Sent Events. Each event is a JSON PaylaneEvent: { at, source, message, detail }. The most recent events are replayed on connect so a client starts with context.",
+        "operationId": "EventsController_stream",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "An open text/event-stream connection."
+          }
+        },
+        "summary": "Live operational event stream (text/event-stream)",
+        "tags": [
+          "events"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "paylane settlement-worker",
+    "description": "Consumes `payment.captured` at-least-once from SQS and dedupes to effectively-once, batches per merchant, reconciles `Σpayments − fees = payout`, and posts payouts to the ledger.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "settlements",
+      "description": ""
+    },
+    {
+      "name": "events",
+      "description": ""
+    }
+  ],
+  "servers": [],
+  "components": {
+    "schemas": {
+      "SettlementBatchView": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "example": 1
+          },
+          "merchantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "grossMinor": {
+            "type": "number",
+            "example": 25000,
+            "description": "Sum of the captured payments in this batch"
+          },
+          "feeMinor": {
+            "type": "number",
+            "example": 815,
+            "description": "Sum of the per-payment fees"
+          },
+          "payoutMinor": {
+            "type": "number",
+            "example": 24185,
+            "description": "gross − fees, and what is paid out"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "SETTLED",
+              "SUSPENDED"
+            ],
+            "example": "SETTLED",
+            "description": "SUSPENDED means reconciliation failed — the batch is parked for review instead of paid out."
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-07-31T04:20:00.000Z"
+          }
+        },
+        "required": [
+          "id",
+          "merchantId",
+          "grossMinor",
+          "feeMinor",
+          "payoutMinor",
+          "status",
+          "createdAt"
+        ]
+      }
+    }
+  }
+}

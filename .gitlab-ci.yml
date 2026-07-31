@@ -1,0 +1,294 @@
+# paylane-node — GitLab CI/CD.
+#
+# Five stages, ordered so the cheapest feedback comes first: static checks in seconds, unit tests in
+# seconds, container-backed integration tests next, then the full stack end-to-end, then supply-chain
+# scanning and publish. A broken build should not have to wait for Docker to find out.
+#
+# Nothing here is GitLab-specific magic: the same commands are what a developer runs locally
+# (`npm run lint`, `npm test`, `npm run test:int`, `npm run test:e2e`), which is what keeps CI honest.
+
+stages:
+  - verify
+  - test
+  - integration
+  - e2e
+  - scan
+  - publish
+
+default:
+  image: node:20-bookworm
+  interruptible: true
+  # Retry only on runner/infrastructure faults, never on a test failure — a flaky pipeline that
+  # retries real failures is worse than no pipeline.
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+      - scheduler_failure
+
+variables:
+  npm_config_audit: 'false'
+  npm_config_fund: 'false'
+  GIT_DEPTH: '20'
+  DOCKER_DRIVER: overlay2
+  DOCKER_TLS_CERTDIR: ''
+  # Testcontainers talks to the DinD daemon over TCP.
+  DOCKER_HOST: tcp://docker:2375
+  # Cache the compiled artifacts between jobs rather than rebuilding per job.
+  BUILD_ARTIFACTS: 'packages/platform/dist services/*/dist'
+
+# npm's cache keyed on the lockfile: an unchanged lockfile means an unchanged install.
+.node_cache: &node_cache
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+    policy: pull-push
+
+.install: &install
+  - npm ci --cache .npm --prefer-offline --ignore-scripts
+
+# ── verify ──────────────────────────────────────────────────────────────────
+# Types, lint, formatting, and the committed OpenAPI specs.
+
+install:
+  stage: verify
+  <<: *node_cache
+  script:
+    - *install
+    - npm run build
+  artifacts:
+    # Every later job consumes the compiled platform + services instead of rebuilding.
+    paths:
+      - packages/platform/dist
+      - services/ledger/dist
+      - services/payment-api/dist
+      - services/settlement-worker/dist
+    expire_in: 1 day
+
+lint:
+  stage: verify
+  needs: []
+  <<: *node_cache
+  script:
+    - *install
+    - npm run lint
+    - npm run format
+
+typecheck:
+  stage: verify
+  needs: []
+  <<: *node_cache
+  script:
+    - *install
+    - npm run build -w @paylane/platform
+    - npm run typecheck
+
+# API-first discipline, enforced: the committed specs are generated from the controllers'
+# decorators, so a contract change that skips `npm run openapi` fails here rather than surfacing as
+# a broken frontend. The dashboard's typed client is generated from these files.
+openapi-current:
+  stage: verify
+  needs: []
+  <<: *node_cache
+  script:
+    - *install
+    - npm run build -w @paylane/platform
+    - npm run openapi
+    - |
+      if ! git diff --quiet -- openapi/; then
+        echo 'The committed OpenAPI specs are stale. Run `npm run openapi` and commit the result:'
+        git --no-pager diff --stat -- openapi/
+        exit 1
+      fi
+    - npm run gen:api -w @paylane/dashboard
+    - |
+      if ! git diff --quiet -- dashboard/src/lib/generated/; then
+        echo 'The generated API client is stale. Run `npm run gen:api -w @paylane/dashboard`:'
+        git --no-pager diff --stat -- dashboard/src/lib/generated/
+        exit 1
+      fi
+
+# ── test ────────────────────────────────────────────────────────────────────
+# Unit tests: domain and service layers. No Docker, so this is the fast gate.
+
+unit:
+  stage: test
+  needs: ['install']
+  <<: *node_cache
+  script:
+    - *install
+    - npm run test:cov
+  coverage: '/^Statements\s*:\s*([0-9.]+)%/'
+  artifacts:
+    when: always
+    reports:
+      junit:
+        - packages/*/junit.xml
+        - services/*/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/cobertura-coverage.xml
+    paths:
+      - coverage/
+      - packages/platform/coverage/
+      - services/*/coverage/
+    expire_in: 1 week
+
+dashboard-build:
+  stage: test
+  needs: []
+  <<: *node_cache
+  script:
+    - *install
+    - npm run typecheck -w @paylane/dashboard
+    - npm run build -w @paylane/dashboard
+
+# ── integration ─────────────────────────────────────────────────────────────
+# Testcontainers spins a real Postgres per service. This is where the database-level guarantees are
+# proven: the deferred balance trigger, the append-only triggers, SERIALIZABLE, and the fact that
+# idempotency and dedupe commit atomically with their effects.
+
+integration:
+  stage: integration
+  needs: ['install']
+  <<: *node_cache
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  variables:
+    TESTCONTAINERS_HOST_OVERRIDE: docker
+    # Ryuk cannot reap through DinD reliably; the ephemeral job is the cleanup.
+    TESTCONTAINERS_RYUK_DISABLED: 'true'
+  parallel:
+    matrix:
+      - SERVICE: [ledger, payment-api, settlement-worker]
+  script:
+    - *install
+    - npm run test:int -w @paylane/$SERVICE
+  artifacts:
+    when: always
+    reports:
+      junit: services/$SERVICE/junit.xml
+    expire_in: 1 week
+
+# ── e2e ─────────────────────────────────────────────────────────────────────
+# The whole stack, for real: Postgres x2, LocalStack SNS/SQS, three services and the dashboard.
+# Proves the money actually moves — and that the dashboard shows it, including the live SSE feed.
+
+e2e:
+  stage: e2e
+  needs: ['install']
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  before_script:
+    - apk add --no-cache nodejs npm curl bash python3
+  script:
+    - docker compose up -d --build
+    - bash scripts/wait-for-stack.sh
+    # The demo is the readable proof: pay → settle → the books net to zero. It exits non-zero if not.
+    - bash scripts/demo.sh
+    # The dead-letter path: a malformed message is redriven to the DLQ rather than swallowed.
+    - bash scripts/poison.sh
+    - npm ci --cache .npm --prefer-offline --ignore-scripts
+    - npx playwright install --with-deps chromium
+    - npm run test:e2e
+  after_script:
+    - docker compose logs --tail=200 || true
+    - docker compose down -v || true
+  artifacts:
+    when: always
+    paths:
+      - e2e/playwright-report/
+      - e2e/results/
+    reports:
+      junit: e2e/results/junit.xml
+    expire_in: 1 week
+
+# ── scan ────────────────────────────────────────────────────────────────────
+# DevSecOps. Non-blocking by default so a new CVE in a transitive dependency does not stop a
+# release, but always reported — the pipeline surfaces it, a human decides.
+
+dependency-scan:
+  stage: scan
+  needs: []
+  <<: *node_cache
+  allow_failure: true
+  script:
+    - *install
+    - npm audit --audit-level=high --omit=dev | tee npm-audit.txt
+  artifacts:
+    when: always
+    paths:
+      - npm-audit.txt
+    expire_in: 1 week
+
+container-scan:
+  stage: scan
+  needs: []
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  allow_failure: true
+  parallel:
+    matrix:
+      - SERVICE: [ledger, payment-api, settlement-worker]
+  script:
+    - docker build -f services/$SERVICE/Dockerfile -t paylane/$SERVICE:$CI_COMMIT_SHORT_SHA .
+    - |
+      docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+        aquasec/trivy:latest image --no-progress --severity CRITICAL,HIGH --exit-code 0 \
+        --format table paylane/$SERVICE:$CI_COMMIT_SHORT_SHA | tee trivy-$SERVICE.txt
+  artifacts:
+    when: always
+    paths:
+      - trivy-*.txt
+    expire_in: 1 week
+
+# ── publish ─────────────────────────────────────────────────────────────────
+# Images to the GitLab container registry, on the default branch only, and only once the
+# integration and e2e gates have passed.
+
+publish:
+  stage: publish
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  parallel:
+    matrix:
+      - SERVICE: [ledger, payment-api, settlement-worker]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - IMAGE=$CI_REGISTRY_IMAGE/$SERVICE
+    - docker build -f services/$SERVICE/Dockerfile -t $IMAGE:$CI_COMMIT_SHA -t $IMAGE:latest .
+    - docker push $IMAGE:$CI_COMMIT_SHA
+    - docker push $IMAGE:latest
+
+publish-dashboard:
+  stage: publish
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+      command: ['--tls=false']
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - IMAGE=$CI_REGISTRY_IMAGE/merchant-dashboard
+    - docker build -f dashboard/Dockerfile -t $IMAGE:$CI_COMMIT_SHA -t $IMAGE:latest .
+    - docker push $IMAGE:$CI_COMMIT_SHA
+    - docker push $IMAGE:latest

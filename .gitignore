@@ -1,0 +1,38 @@
+# Node
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+npm-debug.log*
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+# `outputDir`/reporter targets from playwright.config.ts
+e2e/results/
+
+# k6 raw run output (results.md is committed)
+bench/out/
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Local env and machine-local tool settings
+# (the `.local` infix/suffix is the usual convention for "not shared")
+.env
+.env.local
+*.local
+*.local.json
+
+# Jest reports
+junit.xml
