@@ -4,7 +4,7 @@
 # ---- production dependencies ----
 # Resolved in their own stage, scoped to *this* workspace. Without `-w`, npm installs the union of
 # every workspace's production dependencies, so the settlement-worker image would ship Next.js, React and
-# the AWS SDK it never loads. Scoping it is the difference between a ~200MB and a ~1.2GB image.
+# the AWS SDK it never loads. Scoping it is the difference between a ~560MB and a ~1.1GB image.
 FROM node:24-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./

@@ -12,27 +12,27 @@ range — not the service — is the first thing to run out on a laptop.
 
 | scenario                       | adapter                | req/s | p50     | p99     | errors |
 | ------------------------------ | ---------------------- | ----- | ------- | ------- | ------ |
-| baseline, 50 VUs               | express (Nest default) | 2227  | 22.6ms  | 42.6ms  | 0.00%  |
-| baseline, 50 VUs               | fastify                | 2793  | 17.8ms  | 35.9ms  | 0.00%  |
-| baseline, 100 VUs              | express (Nest default) | 2009  | 47.6ms  | 100.5ms | 0.00%  |
-| baseline, 100 VUs              | fastify                | 2692  | 35.6ms  | 59.3ms  | 0.00%  |
-| baseline, 200 VUs              | express (Nest default) | 2224  | 86.3ms  | 123.2ms | 0.00%  |
-| baseline, 200 VUs              | fastify                | 2516  | 74.5ms  | 195.3ms | 0.00%  |
-| slow downstream 200ms, 200 VUs | express (Nest default) | 1405  | 203.5ms | 277.6ms | 0.00%  |
-| slow downstream 200ms, 200 VUs | fastify                | 1382  | 204.8ms | 301.5ms | 0.00%  |
+| baseline, 50 VUs               | express (Nest default) | 3283  | 14.8ms  | 37.8ms  | 0.00%  |
+| baseline, 50 VUs               | fastify                | 3375  | 14.1ms  | 33.7ms  | 0.00%  |
+| baseline, 100 VUs              | express (Nest default) | 3020  | 28.3ms  | 101.5ms | 0.00%  |
+| baseline, 100 VUs              | fastify                | 3602  | 25.9ms  | 63.0ms  | 0.00%  |
+| baseline, 200 VUs              | express (Nest default) | 3497  | 52.8ms  | 195.0ms | 0.00%  |
+| baseline, 200 VUs              | fastify                | 3513  | 52.6ms  | 124.5ms | 0.00%  |
+| slow downstream 200ms, 200 VUs | express (Nest default) | 1422  | 202.4ms | 258.3ms | 0.00%  |
+| slow downstream 200ms, 200 VUs | fastify                | 1404  | 202.7ms | 275.3ms | 0.00%  |
 
 ## Throughput delta (fastify relative to express)
 
-- **baseline, 50 VUs** — +25.4%
-- **baseline, 100 VUs** — +34.0%
-- **baseline, 200 VUs** — +13.1%
-- **slow downstream 200ms, 200 VUs** — -1.6%
+- **baseline, 50 VUs** — +2.8%
+- **baseline, 100 VUs** — +19.3%
+- **baseline, 200 VUs** — +0.5%
+- **slow downstream 200ms, 200 VUs** — -1.2%
 
-With a 200ms downstream in the path the two converge to within 1.6%: when a request spends almost all its time waiting on someone else, the HTTP layer stops being the variable that matters.
+With a 200ms downstream in the path the two converge to within 1.2%: when a request spends almost all its time waiting on someone else, the HTTP layer stops being the variable that matters.
 
 Container memory after the run:
 
 ```
-paylane-bench-fastify 63.93MiB / 7.652GiB
-paylane-bench-express 63.18MiB / 7.652GiB
+paylane-bench-fastify 83.64MiB / 7.748GiB
+paylane-bench-express 251.5MiB / 7.748GiB
 ```

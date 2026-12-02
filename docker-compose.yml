@@ -87,9 +87,12 @@ services:
   grafana:
     image: grafana/grafana:13.3.2
     environment:
-      # Anonymous access is enough to explore traces and metrics. (Grafana 12+ only grants anonymous
-      # users the Viewer role; sign in as admin/admin to change anything.)
+      # Anonymous visitors get Editor: the least privilege that can use Explore, which is where the
+      # traces and metrics live. Without it they are Viewers and Explore redirects to the home page.
+      # Grafana 13 logs "auth.anonymous.org_role is deprecated" for this but still honours it; if a
+      # later Grafana stops honouring it, Explore will need a sign-in (admin/admin).
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Editor
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning

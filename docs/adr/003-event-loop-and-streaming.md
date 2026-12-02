@@ -48,6 +48,15 @@ Add one realistic downstream dependency and it disappears entirely, because the 
 almost entirely waiting. Since every write path here talks to Postgres and the settlement path talks
 to another service, the production-shaped number is the converged one.
 
+#### Re-measured on Node 24 and NestJS 12 (December 2026)
+
+The same `bench/run.sh` after the platform upgrade: both adapters are roughly 40–55% faster, and
+fastify's throughput lead mostly closed: **+2.8% / +19.3% / +0.5%** at 50 / 100 / 200 VUs. It still
+has the tighter tail (p99 63 ms vs 102 ms at 100 VUs). With the 200 ms downstream the two are within
+**1.2%** again (1422 vs 1404 req/s). The memory reading changed too: one `docker stats` sample after
+the run showed 251 MiB for express and 84 MiB for fastify, so "indistinguishable" no longer holds for
+this measurement. The decision below stands, and on a narrower margin than before.
+
 ### The measurement also found a bug
 
 Running the comparison — rather than reasoning about it — surfaced a genuine behavioural divergence:
