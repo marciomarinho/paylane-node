@@ -12,10 +12,10 @@ Idempotent writes · transactional outbox · effectively‑once consumption · d
 [![code size](https://img.shields.io/github/languages/code-size/marciomarinho/paylane-node?style=flat-square&color=555555)](https://github.com/marciomarinho/paylane-node)
 
 [![CI](https://img.shields.io/badge/CI-GitLab%20·%206%20stages-fc6d26?style=flat-square&logo=gitlab&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/.gitlab-ci.yml)
-[![coverage](https://img.shields.io/badge/domain%20%2B%20service%20coverage-92.7%25-3ddc97?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
-[![tests](https://img.shields.io/badge/tests-153%20unit%20·%2055%20integration%20·%2015%20e2e-4cc9e0?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
-[![node](https://img.shields.io/badge/Node-20-339933?style=flat-square&logo=node.js&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/package.json)
-[![nestjs](https://img.shields.io/badge/NestJS-11-e0234e?style=flat-square&logo=nestjs&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/package.json)
+[![coverage](https://img.shields.io/badge/domain%20%2B%20service%20coverage-92.8%25-3ddc97?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
+[![tests](https://img.shields.io/badge/tests-156%20unit%20·%2055%20integration%20·%2015%20e2e-4cc9e0?style=flat-square)](https://github.com/marciomarinho/paylane-node#-testing)
+[![node](https://img.shields.io/badge/Node-24%20LTS-339933?style=flat-square&logo=node.js&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/package.json)
+[![nestjs](https://img.shields.io/badge/NestJS-12-e0234e?style=flat-square&logo=nestjs&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/package.json)
 [![typescript](https://img.shields.io/badge/TypeScript-strict%20·%20zero%20any-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://github.com/marciomarinho/paylane-node/blob/main/tsconfig.base.json)
 [![playwright](https://img.shields.io/badge/Playwright-E2E-2ead33?style=flat-square&logo=playwright&logoColor=white)](https://github.com/marciomarinho/paylane-node/tree/main/e2e)
 [![otel](https://img.shields.io/badge/OpenTelemetry-Tempo-425cc7?style=flat-square&logo=opentelemetry&logoColor=white)](https://github.com/marciomarinho/paylane-node#-observability)
@@ -85,9 +85,9 @@ details worth reading are in <a href="#-implementation-notes">Implementation not
 
 |               |                                                                                                                                                         |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Backend**   | NestJS 11 — modules, constructor DI, decorators; one shared platform workspace                                                                          |
+| **Backend**   | NestJS 12 on Node 24 LTS — modules, constructor DI, decorators; one shared platform workspace                                                           |
 | **Language**  | TypeScript strict, plus `noUncheckedIndexedAccess` / `noImplicitReturns`; **zero `any`** in ~5,500 lines of hand‑written service code, enforced by lint |
-| **Frontend**  | Next.js 15 + React 19; typed client generated from the services' OpenAPI specs; real‑time SSE dashboard                                                 |
+| **Frontend**  | Next.js 16 + React 19; typed client generated from the services' OpenAPI specs; real‑time SSE dashboard                                                 |
 | **Data**      | Postgres ×2 · SQL migrations · SERIALIZABLE + jittered retry · deferred constraint triggers                                                             |
 | **Messaging** | SNS → SQS → DLQ on LocalStack, W3C trace context across the async hop                                                                                   |
 | **Tests**     | Jest (unit + Testcontainers) · fast‑check property tests · Playwright E2E · k6 benchmark                                                                |
@@ -226,7 +226,7 @@ Then the two failure‑path exhibits:
 ```bash
 npm install
 npm run build        # @paylane/platform first, then the services
-npm test             # 153 unit tests — no Docker required
+npm test             # 156 unit tests — no Docker required
 npm run test:int     # 55 Testcontainers integration tests — needs a Docker daemon
 npm run test:e2e     # 15 Playwright tests — needs `docker compose up -d`
 npm run lint         # type-checked ESLint, no-explicit-any
@@ -527,7 +527,7 @@ fails on any diff.
 flowchart TB
     e2e["<b>Playwright · 15 tests</b><br/>the whole stack: money moves through SNS/SQS,<br/>the books balance, the dashboard reflects it<br/><i>including the live SSE feed</i>"]:::e2e
     int["<b>Jest + Testcontainers · 55 tests</b><br/>real Postgres: atomic idempotency, the deferred balance trigger,<br/>append-only enforcement, dedupe under concurrent redelivery,<br/>HTTP adapter parity"]:::int
-    unit["<b>Jest · 153 tests · 92.7% statements</b><br/>state machine · fee arithmetic · balance invariant · reconciliation decisions<br/>three idempotency outcomes · error classification · fast-check property tests"]:::unit
+    unit["<b>Jest · 156 tests · 92.8% statements</b><br/>state machine · fee arithmetic · balance invariant · reconciliation decisions<br/>three idempotency outcomes · error classification · fast-check property tests"]:::unit
     e2e --- int --- unit
 
     classDef e2e fill:#f0e8f7,stroke:#8a5aa5,color:#2a1a3a;
@@ -537,7 +537,7 @@ flowchart TB
 
 | Layer                       | Runs in                | Proves                                                                                                                                                                                                                                |
 | --------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Unit** — 153 tests, 92.7% | ~4s, no Docker         | Domain and service decisions in isolation: illegal transitions, fee rounding at the boundaries, an unbalanced entry refusing to construct, the three idempotency branches, a batch parked for a bad fee                               |
+| **Unit** — 156 tests, 92.8% | ~4s, no Docker         | Domain and service decisions in isolation: illegal transitions, fee rounding at the boundaries, an unbalanced entry refusing to construct, the three idempotency branches, a batch parked for a bad fee                               |
 | **Property** — `fast-check` | ~1s                    | For _any_ random sequence of captures and payouts, every entry balances and the books net to zero                                                                                                                                     |
 | **Integration** — 55 tests  | Testcontainers         | The half of the design that lives in Postgres: idempotency committing atomically with its effect, the deferred balance trigger, append‑only triggers, dedupe rolling back with its effects, SERIALIZABLE under 10 concurrent postings |
 | **Adapter parity**          | Testcontainers         | The same requests against **both** HTTP adapters return the same responses — the claim ADR 003 makes                                                                                                                                  |
@@ -554,22 +554,22 @@ workspace happened to print last. The same numbers land on a GitLab merge reques
 
 | workspace                    |          statements |            branches |          functions |               lines |
 | ---------------------------- | ------------------: | ------------------: | -----------------: | ------------------: |
-| `packages/platform`          | **94.6%** (158/167) |       91.6% (87/95) |      92.1% (35/38) |     95.0% (153/161) |
+| `packages/platform`          | **94.8%** (165/174) |     92.9% (105/113) |      92.3% (36/39) |     95.2% (160/168) |
 | `services/ledger`            |   **93.8%** (60/64) |      100.0% (16/16) |      88.2% (15/17) |       93.3% (56/60) |
 | `services/payment-api`       | **88.5%** (138/156) |       70.5% (31/44) |      88.2% (30/34) |     89.2% (132/148) |
 | `services/settlement-worker` |   **95.7%** (89/93) |       97.6% (40/41) |      82.4% (14/17) |       95.5% (84/88) |
-| **total**                    | **92.7%** (445/480) | **88.8%** (174/196) | **88.7%** (94/106) | **93.0%** (425/457) |
+| **total**                    | **92.8%** (452/487) | **89.7%** (192/214) | **88.8%** (95/107) | **93.1%** (432/464) |
 
 And where the tests themselves live:
 
 | workspace                    | unit tests | suites | integration tests |
 | ---------------------------- | ---------: | -----: | ----------------: |
-| `packages/platform`          |         54 |      6 |                 — |
+| `packages/platform`          |         57 |      6 |                 — |
 | `services/ledger`            |         26 |      3 |                14 |
 | `services/payment-api`       |         45 |      4 |                28 |
 | `services/settlement-worker` |         28 |      3 |                13 |
 | `e2e`                        |          — |      — |   15 (Playwright) |
-| **total**                    |    **153** | **16** |       **55 + 15** |
+| **total**                    |    **156** | **16** |       **55 + 15** |
 
 **What the percentage is measured over, and why.** Coverage is scoped to the **domain and service
 layer** — the layer unit tests are meant to cover. Repositories, controllers, the SQS consumer, the
@@ -722,7 +722,7 @@ build should not wait for Docker to find out.
 ```mermaid
 flowchart LR
     v["<b>verify</b><br/>build · lint · typecheck<br/>OpenAPI specs current?"]:::s1
-    t["<b>test</b><br/>153 unit tests + coverage<br/>dashboard build"]:::s2
+    t["<b>test</b><br/>156 unit tests + coverage<br/>dashboard build"]:::s2
     i["<b>integration</b><br/>Testcontainers<br/><i>matrix ×3 services</i>"]:::s3
     e["<b>e2e</b><br/>compose up → demo.sh<br/>→ poison.sh → Playwright"]:::s4
     s["<b>scan</b><br/>npm audit · Trivy ×3<br/><i>non-blocking, always reported</i>"]:::s5
@@ -933,7 +933,7 @@ Three details that are easy to get wrong:
 | `node -r ./dist/tracing.js` rather than importing the SDK in `main.ts` | Instrumentation patches modules as they load, so it has to be in place _before_ the app requires `http` or `pg`. An import inside `main.ts` is already too late                                                             |
 | Explicit `injectTraceContext()` / `withExtractedContext()`             | Auto-instrumenting the messaging hop works until a dependency bump changes it. Four readable lines cannot silently stop working                                                                                             |
 | `ProblemDetailsFilter` written against `HttpAdapterHost`               | Reaching for an Express `Response` would tie the error contract to one adapter and quietly falsify ADR 003                                                                                                                  |
-| Testcontainers pinned to the v11 line                                  | v12 pulls an `undici` that requires Node 22 and fails at import on Node 20                                                                                                                                                  |
+| Jest run with `--experimental-vm-modules`                              | NestJS 12 ships ESM-only. Node 24 `require()`s it natively, but Jest only takes that path with VM modules on. Converting every workspace to ESM, or swapping test runners, would be a far larger change for the same result |
 | A real SSE feed instead of a simulated one                             | Simulating it in the browser is _more_ code than streaming the real events, and it cannot catch a broken pipeline                                                                                                           |
 
 ## 🚧 What I'd do next at production scale

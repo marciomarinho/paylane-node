@@ -31,7 +31,16 @@ export function createFastifyAdapter(): FastifyAdapter {
         try {
           done(null, JSON.parse(body));
         } catch (error) {
-          done(error instanceof Error ? error : new Error('invalid JSON body'), undefined);
+          // Say it is the client's fault, the way Express's body-parser does (`status: 400`).
+          // A bare SyntaxError carries no status, and since NestJS 12 it reaches the exception
+          // filter as-is — where an error with no status is, correctly, a 500.
+          const invalid = Object.assign(
+            new Error(
+              `Malformed JSON body: ${error instanceof Error ? error.message : 'unparseable'}`,
+            ),
+            { statusCode: 400 },
+          );
+          done(invalid, undefined);
         }
       },
     );

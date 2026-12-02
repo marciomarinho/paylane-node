@@ -11,14 +11,14 @@
     "gen:api": "openapi-typescript ../openapi/payment-api.json -o src/lib/generated/payment-api.ts && openapi-typescript ../openapi/settlement.json -o src/lib/generated/settlement.ts && openapi-typescript ../openapi/ledger.json -o src/lib/generated/ledger.ts"
   },
   "dependencies": {
-    "next": "^15.5.22",
+    "next": "^16.4.6",
     "openapi-fetch": "^0.17.0",
-    "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
-    "@types/react": "^19.2.0",
-    "@types/react-dom": "^19.2.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "openapi-typescript": "^7.13.0"
   }
 }

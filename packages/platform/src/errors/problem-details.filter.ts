@@ -82,6 +82,14 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return errors ? { ...problem, errors } : problem;
     }
 
+    // The HTTP layer's own errors (Express's body-parser, Fastify's content-type parsers) are not
+    // HttpExceptions, but they carry the 4xx they mean. Honour it: a malformed request body is the
+    // client's fault, and reporting it as a 500 would page someone for it.
+    const clientStatus = frameworkClientErrorStatus(exception);
+    if (clientStatus !== undefined && exception instanceof Error) {
+      return this.problem(clientStatus, exception.message, instance);
+    }
+
     return this.problem(
       HttpStatus.INTERNAL_SERVER_ERROR,
       exception instanceof Error ? exception.message : 'unexpected error',
@@ -125,6 +133,29 @@ function describeHttpException(
     }
   }
   return { detail: fallback };
+}
+
+/**
+ * A 4xx that an HTTP framework attached to an error: `statusCode` (Fastify, http-errors) or `status`
+ * (Express body-parser). Only client errors are trusted — a framework claiming a 5xx is still ours
+ * to log, and is handled as an unknown error.
+ */
+function frameworkClientErrorStatus(exception: unknown): number | undefined {
+  if (typeof exception !== 'object' || exception === null) {
+    return undefined;
+  }
+  const candidate: unknown =
+    'statusCode' in exception
+      ? exception.statusCode
+      : 'status' in exception
+        ? exception.status
+        : undefined;
+  return typeof candidate === 'number' &&
+    Number.isInteger(candidate) &&
+    candidate >= 400 &&
+    candidate < 500
+    ? candidate
+    : undefined;
 }
 
 function slug(title: string): string {

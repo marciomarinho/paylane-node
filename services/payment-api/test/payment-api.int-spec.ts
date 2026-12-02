@@ -39,7 +39,7 @@ describe('payment-api (integration)', () => {
       directory: join(__dirname, '..', 'migrations'),
     });
 
-    const { AppModule } = await import('../src/app.module');
+    const { AppModule } = require('../src/app.module') as typeof import('../src/app.module');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(SnsPublisher)
       .useValue({ publish, onApplicationShutdown: (): void => undefined })
@@ -273,7 +273,8 @@ describe('payment-api (integration)', () => {
         .set('Idempotency-Key', 'cap-publish')
         .expect(200);
 
-      const { OutboxPublisher } = await import('../src/outbox/outbox.publisher');
+      const { OutboxPublisher } =
+        require('../src/outbox/outbox.publisher') as typeof import('../src/outbox/outbox.publisher');
       const published = await app.get(OutboxPublisher).publishPending();
 
       expect(published).toBe(1);
@@ -297,7 +298,8 @@ describe('payment-api (integration)', () => {
         .expect(200);
 
       publish.mockRejectedValueOnce(new Error('SNS unavailable'));
-      const { OutboxPublisher } = await import('../src/outbox/outbox.publisher');
+      const { OutboxPublisher } =
+        require('../src/outbox/outbox.publisher') as typeof import('../src/outbox/outbox.publisher');
       const publisher = app.get(OutboxPublisher);
 
       expect(await publisher.publishPending()).toBe(0);

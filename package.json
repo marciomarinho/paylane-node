@@ -2,10 +2,10 @@
   "name": "paylane-node",
   "version": "1.0.0",
   "private": true,
-  "description": "paylane on Node — NestJS/TypeScript payments platform: idempotency, transactional outbox, effectively-once consumption, double-entry ledger",
+  "description": "paylane on Node \u2014 NestJS/TypeScript payments platform: idempotency, transactional outbox, effectively-once consumption, double-entry ledger",
   "license": "MIT",
   "engines": {
-    "node": ">=20.11"
+    "node": ">=24.9"
   },
   "workspaces": [
     "packages/*",
@@ -32,14 +32,19 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/jest": "30.0.0",
-    "@types/node": "20.19.9",
-    "eslint": "10.8.0",
-    "eslint-config-prettier": "10.1.5",
-    "jest": "30.4.2",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "eslint-config-prettier": "10.1.9",
+    "jest": "30.5.2",
     "jest-junit": "^17.0.0",
-    "prettier": "3.6.2",
-    "ts-jest": "29.4.12",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.65.0"
+    "prettier": "3.10.1",
+    "ts-jest": "29.4.15",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0"
+  },
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
   }
 }

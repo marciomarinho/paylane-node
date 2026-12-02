@@ -114,6 +114,30 @@ describe('ProblemDetailsFilter', () => {
     expect(body).toMatchObject({ title: 'Internal Server Error', detail: 'something exploded' });
   });
 
+  /**
+   * Body-parse failures are raised by the HTTP layer, not by Nest, so they are not HttpExceptions.
+   * Each adapter tags them differently; both must come out as the 400 they are.
+   */
+  it.each([
+    [
+      'Express body-parser (status)',
+      Object.assign(new SyntaxError('Unexpected token'), { status: 400 }),
+    ],
+    [
+      'Fastify parser (statusCode)',
+      Object.assign(new Error('Malformed JSON body'), { statusCode: 400 }),
+    ],
+  ])('keeps the client-error status a framework attached: %s', (_name, exception) => {
+    const { body, status } = caught(exception);
+    expect(status).toBe(400);
+    expect(body).toMatchObject({ title: 'Bad Request', detail: exception.message });
+  });
+
+  it('does not trust a framework-attached 5xx, or a non-numeric status', () => {
+    expect(caught(Object.assign(new Error('upstream'), { statusCode: 502 })).status).toBe(500);
+    expect(caught(Object.assign(new Error('odd'), { status: '400' })).status).toBe(500);
+  });
+
   it('handles a thrown non-Error', () => {
     const { body, status } = caught('just a string');
     expect(status).toBe(500);

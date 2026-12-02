@@ -144,7 +144,7 @@ export function Dashboard({ initial }: { initial: Snapshot }): ReactNode {
 
       <footer>
         <span className="chip">
-          Node 20 · <b>NestJS 11</b>
+          Node 24 · <b>NestJS 12</b>
         </span>
         <span className="chip">
           TypeScript <b>strict</b> · no any

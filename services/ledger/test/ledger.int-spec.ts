@@ -37,14 +37,15 @@ describe('ledger (integration)', () => {
       directory: join(__dirname, '..', 'migrations'),
     });
 
-    const { AppModule } = await import('../src/app.module');
+    const { AppModule } = require('../src/app.module') as typeof import('../src/app.module');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication();
     applyGlobalPipes(app);
     await app.init();
 
     db = app.get(Database);
-    const { LedgerService: ServiceClass } = await import('../src/ledger/ledger.service');
+    const { LedgerService: ServiceClass } =
+      require('../src/ledger/ledger.service') as typeof import('../src/ledger/ledger.service');
     ledger = app.get(ServiceClass);
   });
 

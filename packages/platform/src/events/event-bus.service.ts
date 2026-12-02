@@ -6,15 +6,7 @@ import { type Observable, ReplaySubject } from 'rxjs';
  * and they trace the actual path a payment takes through the system.
  */
 export type EventSource =
-  | 'api'
-  | 'idem'
-  | 'outbox'
-  | 'sns'
-  | 'sqs'
-  | 'worker'
-  | 'ledger'
-  | 'dlq'
-  | 'settle';
+  'api' | 'idem' | 'outbox' | 'sns' | 'sqs' | 'worker' | 'ledger' | 'dlq' | 'settle';
 
 export interface PaylaneEvent {
   /** ISO-8601 timestamp. */

@@ -40,7 +40,7 @@ describe('HTTP adapter parity', () => {
       directory: join(__dirname, '..', 'migrations'),
     });
 
-    const { AppModule } = await import('../src/app.module');
+    const { AppModule } = require('../src/app.module') as typeof import('../src/app.module');
 
     // A separate module instance per adapter: each builds its own Nest app, and they share only the
     // database — which is the point, since it is the same application either way.
@@ -77,10 +77,10 @@ describe('HTTP adapter parity', () => {
     `parity-${label}-${String(Date.now())}-${Math.random().toString(36).slice(2, 8)}`;
 
   /** Run one scenario against both adapters and return each status. */
-  const onBoth = async (
-    scenario: (http: ReturnType<typeof request>, adapter: string) => Promise<number>,
-  ): Promise<Record<string, number>> => {
-    const statuses: Record<string, number> = {};
+  const onBoth = async <T = number>(
+    scenario: (http: ReturnType<typeof request>, adapter: string) => Promise<T>,
+  ): Promise<Record<string, T>> => {
+    const statuses: Record<string, T> = {};
     for (const { name, app } of apps) {
       statuses[name] = await scenario(request(app.getHttpServer()), name);
     }
@@ -140,10 +140,17 @@ describe('HTTP adapter parity', () => {
         .set('Idempotency-Key', key('bad'))
         .set('Content-Type', 'application/json')
         .send('{not json');
-      return response.status;
+      return {
+        status: response.status,
+        contentType: String(response.headers['content-type']).split(';')[0],
+        title: (response.body as { title?: unknown }).title,
+      };
     });
 
-    expect(statuses).toEqual({ express: 400, fastify: 400 });
+    // Same status *and* the same problem+json contract: a parse failure is raised by each
+    // adapter's own HTTP layer, so it is exactly where the two could quietly drift apart.
+    const expected = { status: 400, contentType: 'application/problem+json', title: 'Bad Request' };
+    expect(statuses).toEqual({ express: expected, fastify: expected });
   });
 
   it('returns the same problem+json contract on both', async () => {
