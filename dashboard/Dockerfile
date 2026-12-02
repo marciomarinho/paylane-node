@@ -2,7 +2,7 @@
 #   docker build -f dashboard/Dockerfile .
 
 # ---- build ----
-FROM node:20-slim AS build
+FROM node:24-slim AS build
 WORKDIR /app
 
 COPY package.json package-lock.json tsconfig.base.json ./
@@ -22,7 +22,7 @@ RUN npm run build -w @paylane/dashboard
 # ---- run ----
 # Next's standalone output traces exactly the files the server needs, so the runtime image carries
 # no build toolchain and no unused workspace.
-FROM node:20-slim AS run
+FROM node:24-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production
 ENV HOSTNAME=0.0.0.0

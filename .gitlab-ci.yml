@@ -16,7 +16,7 @@ stages:
   - publish
 
 default:
-  image: node:20-bookworm
+  image: node:24-bookworm
   interruptible: true
   # Retry only on runner/infrastructure faults, never on a test failure — a flaky pipeline that
   # retries real failures is worse than no pipeline.

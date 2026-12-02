@@ -54,6 +54,19 @@ export default tseslint.config(
     },
   },
   {
+    // Integration specs defer loading the app until the container's URL is in the environment
+    // (config is read at import time). That is a synchronous require() — a dynamic import() in a
+    // CommonJS file has real ESM semantics under `module: node20`, which is not what is wanted.
+    files: ['**/*.int-spec.ts'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+      '@typescript-eslint/consistent-type-imports': [
+        'error',
+        { fixStyle: 'inline-type-imports', disallowTypeAnnotations: false },
+      ],
+    },
+  },
+  {
     // Tests may reach past encapsulation to assert on internals.
     files: ['**/*.spec.ts', '**/*.int-spec.ts', 'e2e/**/*.ts'],
     rules: {

@@ -5,7 +5,7 @@
 # Resolved in their own stage, scoped to *this* workspace. Without `-w`, npm installs the union of
 # every workspace's production dependencies, so the payment-api image would ship Next.js, React and
 # the AWS SDK it never loads. Scoping it is the difference between a ~200MB and a ~1.2GB image.
-FROM node:20-slim AS deps
+FROM node:24-slim AS deps
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/platform/package.json ./packages/platform/
@@ -19,7 +19,7 @@ RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund \
 
 # ---- build ----
 # A separate stage with the full dependency tree, so the compiler and its types never reach runtime.
-FROM node:20-slim AS build
+FROM node:24-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/platform/package.json ./packages/platform/
@@ -35,16 +35,16 @@ COPY services/payment-api ./services/payment-api
 RUN npm run build -w @paylane/platform && npm run build -w @paylane/payment-api
 
 # ---- run ----
-FROM node:20-slim AS run
+FROM node:24-slim AS run
 WORKDIR /app
 ENV NODE_ENV=production
 RUN groupadd --system app && useradd --system --gid app app
 
-COPY --from=deps --chown=app:app /app/node_modules ./node_modules
-COPY --from=build --chown=app:app /app/package.json ./package.json
-COPY --from=build --chown=app:app /app/packages/platform/package.json ./packages/platform/package.json
+# The whole resolved tree from `deps`, not just the root node_modules: npm may place a package under a
+# workspace's own node_modules (e.g. two versions in play), and copying only the root would ship an
+# image that builds fine and then fails at startup with MODULE_NOT_FOUND.
+COPY --from=deps --chown=app:app /app ./
 COPY --from=build --chown=app:app /app/packages/platform/dist ./packages/platform/dist
-COPY --from=build --chown=app:app /app/services/payment-api/package.json ./services/payment-api/package.json
 COPY --from=build --chown=app:app /app/services/payment-api/dist ./services/payment-api/dist
 COPY --from=build --chown=app:app /app/services/payment-api/migrations ./services/payment-api/migrations
 

@@ -1,8 +1,6 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "module": "commonjs",
-    "moduleResolution": "node",
     "lib": ["ES2023", "dom"],
     "noEmit": true,
     "types": ["node"]

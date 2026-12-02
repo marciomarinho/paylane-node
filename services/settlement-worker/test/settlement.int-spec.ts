@@ -48,7 +48,7 @@ describe('settlement-worker (integration)', () => {
       schema: 'settlement',
     });
 
-    const { AppModule } = await import('../src/app.module');
+    const { AppModule } = require('../src/app.module') as typeof import('../src/app.module');
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(LedgerClient)
       .useValue(ledger)
@@ -59,9 +59,8 @@ describe('settlement-worker (integration)', () => {
     await app.init();
 
     db = app.get(Database);
-    const { SettlementService: ServiceClass } = await import(
-      '../src/settlement/settlement.service'
-    );
+    const { SettlementService: ServiceClass } =
+      require('../src/settlement/settlement.service') as typeof import('../src/settlement/settlement.service');
     service = app.get(ServiceClass);
   });
 
@@ -203,7 +202,8 @@ describe('settlement-worker (integration)', () => {
     /** The reconciliation that stops money it cannot explain. */
     it('parks a batch as SUSPENDED when a recorded fee disagrees with the policy', async () => {
       const merchant = randomUUID();
-      const { SettlementRepository } = await import('../src/settlement/settlement.repository');
+      const { SettlementRepository } =
+        require('../src/settlement/settlement.repository') as typeof import('../src/settlement/settlement.repository');
       // Insert an item whose fee does not match the fee policy — the rounding-bug shape.
       await app.get(SettlementRepository).insertItem(randomUUID(), merchant, 10_000, 999);
 
@@ -216,7 +216,8 @@ describe('settlement-worker (integration)', () => {
 
     it('records a suspended batch so it can be found and reviewed', async () => {
       const merchant = randomUUID();
-      const { SettlementRepository } = await import('../src/settlement/settlement.repository');
+      const { SettlementRepository } =
+        require('../src/settlement/settlement.repository') as typeof import('../src/settlement/settlement.repository');
       await app.get(SettlementRepository).insertItem(randomUUID(), merchant, 10_000, 1);
       const [batch] = await service.runSettlement();
 

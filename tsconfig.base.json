@@ -3,8 +3,10 @@
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023"],
-    "module": "commonjs",
-    "moduleResolution": "node",
+    /* CommonJS output (no "type": "module" in any workspace), resolved the way Node 24 actually
+       loads it: package `exports` maps are honoured, and `require()` of ESM-only dependencies
+       (NestJS 12 ships ESM-only) type-checks because Node supports require(esm). */
+    "module": "node20",
 
     /* Strictness. `strict` is the floor, not the ceiling — the extra flags below are the
        ones that actually catch bugs in service code: unchecked array/record access,
