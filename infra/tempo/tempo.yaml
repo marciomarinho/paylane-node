@@ -1,5 +1,11 @@
-# Single-binary Tempo for local tracing. Receives OTLP from the services' Node OpenTelemetry SDKs,
+# Single-binary Tempo 3 for local tracing. Receives OTLP from the services' Node OpenTelemetry SDKs,
 # stores traces on local disk (ephemeral — fine for a demo), and serves them to Grafana.
+#
+# Tempo 3 dropped the 2.x `ingester` and `compactor` blocks. Recent traces are now served from the
+# live-store as soon as they arrive, so the old flush-interval tuning that made fresh traces
+# searchable quickly is no longer needed. The single binary needs no Kafka.
+stream_over_http_enabled: true
+
 server:
   http_listen_port: 3200
 
@@ -12,15 +18,6 @@ distributor:
         http:
           endpoint: 0.0.0.0:4318
 
-ingester:
-  # Flush quickly so freshly-emitted traces become searchable within seconds (demo-friendly).
-  max_block_duration: 30s
-  complete_block_timeout: 10s
-
-compactor:
-  compaction:
-    block_retention: 1h
-
 storage:
   trace:
     backend: local
@@ -29,3 +26,6 @@ storage:
       path: /tmp/tempo/blocks
     wal:
       path: /tmp/tempo/wal
+
+usage_report:
+  reporting_enabled: false

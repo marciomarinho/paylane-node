@@ -934,6 +934,7 @@ Three details that are easy to get wrong:
 | Explicit `injectTraceContext()` / `withExtractedContext()`             | Auto-instrumenting the messaging hop works until a dependency bump changes it. Four readable lines cannot silently stop working                                                                                             |
 | `ProblemDetailsFilter` written against `HttpAdapterHost`               | Reaching for an Express `Response` would tie the error contract to one adapter and quietly falsify ADR 003                                                                                                                  |
 | Jest run with `--experimental-vm-modules`                              | NestJS 12 ships ESM-only. Node 24 `require()`s it natively, but Jest only takes that path with VM modules on. Converting every workspace to ESM, or swapping test runners, would be a far larger change for the same result |
+| LocalStack pinned to 4.14.0                                            | It is the last release that starts without an auth token. Later images refuse to start without `LOCALSTACK_AUTH_TOKEN`, which would turn `docker compose up` into an account sign-up for anyone cloning the repo            |
 | A real SSE feed instead of a simulated one                             | Simulating it in the browser is _more_ code than streaming the real events, and it cannot catch a broken pipeline                                                                                                           |
 
 ## 🚧 What I'd do next at production scale
