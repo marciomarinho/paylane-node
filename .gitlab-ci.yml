@@ -157,7 +157,7 @@ integration:
   needs: ['install']
   <<: *node_cache
   services:
-    - name: docker:27-dind
+    - name: docker:29.10.1-dind
       alias: docker
       command: ['--tls=false']
   variables:
@@ -190,7 +190,7 @@ e2e:
   needs: ['install']
   image: node:24-trixie-slim
   services:
-    - name: docker:27-dind
+    - name: docker:29.10.1-dind
       alias: docker
       command: ['--tls=false']
   variables:
@@ -256,9 +256,9 @@ dependency-scan:
 container-scan:
   stage: scan
   needs: []
-  image: docker:27-cli
+  image: docker:29.10.1-cli
   services:
-    - name: docker:27-dind
+    - name: docker:29.10.1-dind
       alias: docker
       command: ['--tls=false']
   allow_failure: true
@@ -269,7 +269,7 @@ container-scan:
     - docker build -f services/$SERVICE/Dockerfile -t paylane/$SERVICE:$CI_COMMIT_SHORT_SHA .
     - |
       docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-        aquasec/trivy:latest image --no-progress --severity CRITICAL,HIGH --exit-code 0 \
+        aquasec/trivy:0.77.0 image --no-progress --severity CRITICAL,HIGH --exit-code 0 \
         --format table paylane/$SERVICE:$CI_COMMIT_SHORT_SHA | tee trivy-$SERVICE.txt
   artifacts:
     when: always
@@ -283,9 +283,9 @@ container-scan:
 
 publish:
   stage: publish
-  image: docker:27-cli
+  image: docker:29.10.1-cli
   services:
-    - name: docker:27-dind
+    - name: docker:29.10.1-dind
       alias: docker
       command: ['--tls=false']
   rules:
@@ -302,9 +302,9 @@ publish:
 
 publish-dashboard:
   stage: publish
-  image: docker:27-cli
+  image: docker:29.10.1-cli
   services:
-    - name: docker:27-dind
+    - name: docker:29.10.1-dind
       alias: docker
       command: ['--tls=false']
   rules:

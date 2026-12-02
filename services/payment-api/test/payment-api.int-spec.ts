@@ -24,7 +24,7 @@ describe('payment-api (integration)', () => {
   const publish = jest.fn<Promise<string | undefined>, [string, string, string]>();
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:16-alpine')
+    container = await new PostgreSqlContainer('postgres:18.7-alpine')
       .withDatabase('payment')
       .withUsername('paylane')
       .withPassword('paylane')

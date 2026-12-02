@@ -18,7 +18,7 @@ x-otel-env: &otel-env
 
 services:
   postgres-payment:
-    image: postgres:16-alpine
+    image: postgres:18.7-alpine
     environment:
       POSTGRES_USER: paylane
       POSTGRES_PASSWORD: paylane
@@ -35,7 +35,7 @@ services:
       retries: 20
 
   postgres-ledger:
-    image: postgres:16-alpine
+    image: postgres:18.7-alpine
     environment:
       POSTGRES_USER: paylane
       POSTGRES_PASSWORD: paylane
@@ -49,7 +49,11 @@ services:
       retries: 20
 
   localstack:
-    image: localstack/localstack:3.8
+    # Pinned on purpose: 4.14.0 is the last LocalStack release that starts without an auth token.
+    # Later images (2026.x calendar versions) exit with "License activation failed" unless
+    # LOCALSTACK_AUTH_TOKEN is set, and their free tier is non-commercial only. Do not bump without
+    # deciding that.
+    image: localstack/localstack:4.14.0
     environment:
       SERVICES: sns,sqs
       AWS_DEFAULT_REGION: ap-southeast-2
@@ -66,7 +70,7 @@ services:
 
   # ── observability ───────────────────────────────────────────────
   tempo:
-    image: grafana/tempo:2.6.1
+    image: grafana/tempo:3.1.1
     command: ['-config.file=/etc/tempo/tempo.yaml']
     volumes:
       - ./infra/tempo/tempo.yaml:/etc/tempo/tempo.yaml
@@ -74,19 +78,19 @@ services:
       - '3200:3200' # Tempo query API (Grafana connects internally)
 
   prometheus:
-    image: prom/prometheus:v2.55.1
+    image: prom/prometheus:v3.16.0
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
     ports:
       - '9090:9090'
 
   grafana:
-    image: grafana/grafana:11.3.1
+    image: grafana/grafana:13.3.2
     environment:
+      # Anonymous access is enough to explore traces and metrics. (Grafana 12+ only grants anonymous
+      # users the Viewer role; sign in as admin/admin to change anything.)
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
       GF_SECURITY_ADMIN_PASSWORD: admin
-      GF_FEATURE_TOGGLES_ENABLE: traceqlEditor
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning
     ports:

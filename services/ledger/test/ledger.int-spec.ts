@@ -23,7 +23,7 @@ describe('ledger (integration)', () => {
   let ledger: LedgerService;
 
   beforeAll(async () => {
-    container = await new PostgreSqlContainer('postgres:16-alpine')
+    container = await new PostgreSqlContainer('postgres:18.7-alpine')
       .withDatabase('ledger')
       .withUsername('paylane')
       .withPassword('paylane')
