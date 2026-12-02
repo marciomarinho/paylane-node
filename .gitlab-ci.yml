@@ -180,16 +180,41 @@ integration:
 # The whole stack, for real: Postgres x2, LocalStack SNS/SQS, three services and the dashboard.
 # Proves the money actually moves — and that the dashboard shows it, including the live SSE feed.
 
+#
+# Image: Debian slim with Node 24, not Alpine. Playwright's browsers are built against glibc and do
+# not run on Alpine's musl, and the official Playwright image is ~3.6 GB and ships a different Node
+# than the one this repo pins. So: the same Node as everything else, plus the Docker CLI and only
+# Chromium's headless shell, installed per run (browsers cached on the lockfile).
 e2e:
   stage: e2e
   needs: ['install']
-  image: docker:27-cli
+  image: node:24-trixie-slim
   services:
     - name: docker:27-dind
       alias: docker
       command: ['--tls=false']
+  variables:
+    # The stack runs on the DinD daemon, so its published ports live on the `docker` service host,
+    # not on this job's localhost. Every script and the Playwright config read these.
+    PAYMENT_URL: http://docker:8081
+    LEDGER_URL: http://docker:8082
+    SETTLE_URL: http://docker:8083
+    DASHBOARD_URL: http://docker:3000
+    PLAYWRIGHT_BROWSERS_PATH: $CI_PROJECT_DIR/.cache/ms-playwright
+  cache:
+    key:
+      files:
+        - package-lock.json
+      prefix: e2e
+    paths:
+      - .npm/
+      - .cache/ms-playwright/
   before_script:
-    - apk add --no-cache nodejs npm curl bash python3
+    - apt-get update -qq
+    - apt-get install -y -qq --no-install-recommends ca-certificates curl docker-cli docker-compose
+    - *install
+    # Headless shell only: what headless Chromium runs on, without the full browser's footprint.
+    - npx playwright install --with-deps --only-shell chromium
   script:
     - docker compose up -d --build
     - bash scripts/wait-for-stack.sh
@@ -197,8 +222,6 @@ e2e:
     - bash scripts/demo.sh
     # The dead-letter path: a malformed message is redriven to the DLQ rather than swallowed.
     - bash scripts/poison.sh
-    - npm ci --cache .npm --prefer-offline --ignore-scripts
-    - npx playwright install --with-deps chromium
     - npm run test:e2e
   after_script:
     - docker compose logs --tail=200 || true
