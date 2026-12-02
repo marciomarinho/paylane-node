@@ -37,11 +37,11 @@ out of `bench/run.sh`, and `./scripts/demo.sh` **exits non‑zero if the ledger 
 
 ## Contents
 
-|                                                                                                            |                                                                                                                               |
-| ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| [Why this exists](#-why-this-exists) · [The system](#-the-system) · [Run it](#-run-it-in-90-seconds)       | [The five guarantees](#-the-five-guarantees) · [Dashboard](#-the-dashboard) · [API‑first](#-api-first-by-construction)        |
-| [Testing](#-testing) · [Bugs it caught](#five-bugs-these-suites-caught) · [Observability](#-observability) | [Benchmark](#-benchmark-one-application-two-http-adapters) · [CI/CD](#-cicd) · [Implementation notes](#-implementation-notes) |
-| [Repo layout](#-repo-layout) · [Data model](#-data-model) · [Decisions (ADRs)](#-design-decisions)         | [What's next](#-what-id-do-next-at-production-scale)                                                                          |
+|                                                                                                           |                                                                                                                               |
+| --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| [Why this exists](#-why-this-exists) · [The system](#-the-system) · [Run it](#-run-it-in-90-seconds)      | [The five guarantees](#-the-five-guarantees) · [Dashboard](#-the-dashboard) · [API‑first](#-api-first-by-construction)        |
+| [Testing](#-testing) · [Bugs it caught](#six-bugs-these-suites-caught) · [Observability](#-observability) | [Benchmark](#-benchmark-one-application-two-http-adapters) · [CI/CD](#-cicd) · [Implementation notes](#-implementation-notes) |
+| [Repo layout](#-repo-layout) · [Data model](#-data-model) · [Decisions (ADRs)](#-design-decisions)        | [What's next](#-what-id-do-next-at-production-scale)                                                                          |
 
 ---
 
@@ -222,6 +222,9 @@ Then the two failure‑path exhibits:
 <code>/events</code> (SSE), <code>/docs</code> and <code>/openapi.json</code>.</sub>
 
 ### Local development
+
+Requires Node 24 (pinned in `.nvmrc`, so `nvm use` picks it up). The unit tests need Node ≥ 24.9:
+NestJS 12 ships ESM-only, and Jest loads it through Node's `require(esm)`.
 
 ```bash
 npm install
@@ -544,7 +547,7 @@ flowchart TB
 | **E2E** — 15 tests          | Playwright, real stack | The money path across three services and the real SNS/SQS backbone, and the dashboard including the live feed                                                                                                                         |
 | **Benchmark** — k6          | `bench/run.sh`         | Throughput and latency under load, written to `bench/results.md` from the run itself                                                                                                                                                  |
 
-![The Playwright HTML report: 15 tests, 15 passed, 0 failed, 0 flaky, total time 5.6 seconds — eight api money-path tests covering the outbox to SNS to SQS to worker to ledger flow, idempotent replay, key reuse conflict, double-capture refusal and NDJSON streaming, plus seven ui dashboard tests including the live SSE pipeline](docs/e2e-report.png)
+![The Playwright HTML report: 15 tests, 15 passed, 0 failed, 0 flaky, total time 6.4 seconds — eight api money-path tests covering the outbox to SNS to SQS to worker to ledger flow, idempotent replay, key reuse conflict, double-capture refusal and NDJSON streaming, plus seven ui dashboard tests including the live SSE pipeline](docs/e2e-report.png)
 
 ### Coverage statistics
 
@@ -592,18 +595,19 @@ table. Almost all of that drag is a single file:
 So the paths that actually move money — the idempotency branches and the payment orchestration — are at
 **100% statements and 100% branches**. That is the number this table exists to make checkable.
 
-### Five bugs these suites caught
+### Six bugs these suites caught
 
 Every one of these is now a regression test. They are listed because they are the argument for the
 suites existing at all.
 
-| #   | Bug                                                                                         | Why it mattered                                                                                                                                      | Caught by                                                          |
-| --- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1   | `SUM(bigint)` returns `NUMERIC`, which the driver hands back as a **string**                | Summing account balances in JavaScript was _string concatenation_. Every individual account looked correct while the trial balance reported nonsense | Asserting the response **type**, not just the value                |
-| 2   | Named SSE frames never reach `EventSource.onmessage`                                        | Nest emits `event: <name>` when a message has a `type`, which dispatches only to named listeners — the live feed was silently empty                  | Playwright test that moves money with the page already open        |
-| 3   | The SSE proxy leaked an upstream connection per page load                                   | It saturated the origin's connection pool, so _snapshot_ requests queued behind abandoned streams. Turned an 8‑second E2E suite into a 2‑minute one  | E2E wall‑clock, then a socket count before and after               |
-| 4   | Retry backoff had **no jitter**                                                             | Conflicting SERIALIZABLE transactions retried in lockstep, collided again, and exhausted the budget together                                         | Integration test with 10 concurrent postings                       |
-| 5   | Fastify rejects `Content-Type: application/json` with an **empty body**; Express accepts it | A bodyless `POST …/capture` succeeded on one adapter and 400'd on the other. Every test ran on the default adapter and was blind to it               | The k6 benchmark — exactly one failure per three‑request iteration |
+| #   | Bug                                                                                         | Why it mattered                                                                                                                                                                             | Caught by                                                          |
+| --- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| 1   | `SUM(bigint)` returns `NUMERIC`, which the driver hands back as a **string**                | Summing account balances in JavaScript was _string concatenation_. Every individual account looked correct while the trial balance reported nonsense                                        | Asserting the response **type**, not just the value                |
+| 2   | Named SSE frames never reach `EventSource.onmessage`                                        | Nest emits `event: <name>` when a message has a `type`, which dispatches only to named listeners — the live feed was silently empty                                                         | Playwright test that moves money with the page already open        |
+| 3   | The SSE proxy leaked an upstream connection per page load                                   | It saturated the origin's connection pool, so _snapshot_ requests queued behind abandoned streams. Turned an 8‑second E2E suite into a 2‑minute one                                         | E2E wall‑clock, then a socket count before and after               |
+| 4   | Retry backoff had **no jitter**                                                             | Conflicting SERIALIZABLE transactions retried in lockstep, collided again, and exhausted the budget together                                                                                | Integration test with 10 concurrent postings                       |
+| 5   | Fastify rejects `Content-Type: application/json` with an **empty body**; Express accepts it | A bodyless `POST …/capture` succeeded on one adapter and 400'd on the other. Every test ran on the default adapter and was blind to it                                                      | The k6 benchmark — exactly one failure per three‑request iteration |
+| 6   | After the NestJS 12 upgrade, Fastify answered **malformed JSON with a 500**                 | A client's bad request would have paged someone, and the adapters disagreed again: Express still said 400. Nest 12 now hands a parser error with no status straight to the exception filter | The adapter‑parity integration test, during the upgrade            |
 
 ---
 
@@ -630,7 +634,7 @@ flowchart LR
     classDef infra fill:#f2ecdc,stroke:#a5894a,color:#3a2f1a;
 ```
 
-![Grafana Tempo showing one trace with 20 spans across three services: payment-api's payment-events send at the root, then settlement-worker's settlement process payment.captured as a child, then ledger's POST /journal-entries — the SNS/SQS boundary crossed with the trace intact](docs/trace.png)
+![Grafana Tempo showing one trace with 15 spans across three services: payment-api's payment-events send at the root, then settlement-worker's settlement process payment.captured as a child, then ledger's POST /journal-entries — the SNS/SQS boundary crossed with the trace intact](docs/trace.png)
 
 <sub><b>Read this honestly:</b> the capture <i>request</i> is a separate trace from the publish. The
 outbox decouples them on purpose (ADR 001), so the connected trace begins at the poller. Claiming
@@ -639,7 +643,7 @@ otherwise would misrepresent the design.</sub>
 Prometheus scrapes each service's `/metrics` — prom‑client defaults plus a request histogram and
 `paylane_domain_events_total`, the counter the dashboard's guarantee panel reads:
 
-![Grafana Explore querying paylane_domain_events_total from Prometheus, showing eleven live series across all three services: payment-api idempotency.replay and idempotency.conflict, outbox.published, payment.authorized and payment.captured, ledger.entry_posted, and settlement-worker settlement.batch_settled, settlement.capture_recorded, sqs.processed and sqs.failed](docs/metrics.png)
+![Grafana Explore querying paylane_domain_events_total from Prometheus, showing ten live series across all three services: payment-api merchant.created, payment.authorized, payment.captured, outbox.published, idempotency.replay and idempotency.conflict, ledger.entry_posted, and settlement-worker settlement.capture_recorded, settlement.batch_settled and sqs.processed](docs/metrics.png)
 
 > The metric to watch on this runtime is **event‑loop lag** — the direct signal that something is
 > starving the request path. A rising lag means callbacks are queueing behind synchronous work, and it
@@ -661,19 +665,22 @@ laptop's ephemeral port range runs out before the service does.
 
 | scenario                           |                      express |                      fastify |      delta |
 | ---------------------------------- | ---------------------------: | ---------------------------: | ---------: |
-| baseline, 50 VUs                   |      2227 req/s · p99 42.6ms |      2793 req/s · p99 35.9ms | **+25.4%** |
-| baseline, 100 VUs                  |     2009 req/s · p99 100.5ms |      2692 req/s · p99 59.3ms | **+34.0%** |
-| baseline, 200 VUs                  |     2224 req/s · p99 123.2ms |     2516 req/s · p99 195.3ms | **+13.1%** |
-| **slow downstream 200ms, 200 VUs** | **1405 req/s · p50 203.5ms** | **1382 req/s · p50 204.8ms** |  **−1.6%** |
+| baseline, 50 VUs                   |      3283 req/s · p99 37.8ms |      3375 req/s · p99 33.7ms |  **+2.8%** |
+| baseline, 100 VUs                  |     3020 req/s · p99 101.5ms |      3602 req/s · p99 63.0ms | **+19.3%** |
+| baseline, 200 VUs                  |     3497 req/s · p99 195.0ms |     3513 req/s · p99 124.5ms |  **+0.5%** |
+| **slow downstream 200ms, 200 VUs** | **1422 req/s · p50 202.4ms** | **1404 req/s · p50 202.7ms** |  **−1.2%** |
 
-<sub>0% errors across all eight runs · ~63 MiB RSS on both · laptop and Docker Desktop, so directional.
-Full output in <a href="bench/results.md"><code>bench/results.md</code></a>, generated from the run.</sub>
+<sub>Node 24 · NestJS 12. 0% errors across all eight runs · RSS after the run: 251 MiB express, 84 MiB
+fastify (one <code>docker stats</code> sample) · laptop and Docker Desktop, so directional. Full output in
+<a href="bench/results.md"><code>bench/results.md</code></a>, generated from the run.</sub>
 
-**The read:** fastify's edge is real, and real _only_ where the HTTP layer is the bottleneck. Add one
-realistic downstream call and it vanishes, because the request is then almost entirely waiting. Every
-write path here talks to Postgres and the settlement path talks to another service, so the
-production‑shaped number is the converged one. **The default stays express**; the switch stays available,
-and is a decision made _on_ the evidence rather than despite it.
+**The read:** on Node 24 and NestJS 12, both adapters got roughly half as fast again, and fastify's
+throughput lead mostly closed: +19% at 100 VUs, within 3% at 50 and 200. What it keeps is a tighter
+tail under load (p99 63 ms vs 102 ms at 100 VUs, 125 ms vs 195 ms at 200). Add one realistic downstream
+call and even that vanishes, because the request is then almost entirely waiting. Every write path here
+talks to Postgres and the settlement path talks to another service, so the production‑shaped number is
+the converged one. **The default stays express**; the switch stays available, and is a decision made
+_on_ the evidence rather than despite it.
 
 Running the comparison also **found a bug that reasoning about it would not have** — bug #5 above. That
 is the argument for measuring: _"the same application on either adapter"_ was not true until it was
@@ -701,10 +708,10 @@ Actual output of `./scripts/backpressure.sh`, asking for 5,000,000 rows and read
 
 ```
   time    payment-api mem         rows received
-  2s      80.75MiB / 7.652GiB     2730
-  10s     79.62MiB / 7.652GiB     11326
-  20s     74.03MiB / 7.652GiB     21681
-  30s     74.59MiB / 7.652GiB     32680      ← 0.65% of the requested rows exist
+  2s      84.27MiB / 7.748GiB     2286
+  10s     85.06MiB / 7.748GiB     11455
+  20s     83.79MiB / 7.748GiB     21767
+  30s     84.44MiB / 7.748GiB     32766      ← 0.66% of the requested rows exist
 ```
 
 Memory **flat** while the client's read rate governs production. The notable part is the cost:
@@ -753,9 +760,9 @@ Details worth calling out:
 - **Scanning is non‑blocking but always reported.** A new CVE in a transitive dependency should surface; a
   human decides whether it stops a release.
 
-Runtime images are ~500 MB, built in three stages with production dependencies resolved **scoped to one
+Runtime images are ~560–615 MB, built in three stages with production dependencies resolved **scoped to one
 workspace**. Without `npm ci -w`, npm installs the union of every workspace's dependencies and the ledger
-image ships Next.js, React and the AWS SDK it never loads — 1.19 GB → 498 MB.
+image ships Next.js, React and the AWS SDK it never loads — 1.07 GB → 564 MB.
 
 ---
 
